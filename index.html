@@ -1,0 +1,1435 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SPY Wheel Desk</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,500..700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: a single trading-desk column. "Where we are" leads, then money, then the open
+   position and its risk, then the record. Same type and colour family as the strategy
+   flowchart page so the wheel tools read as one set. */
+:root {
+  --bg: #F2F4F5;
+  --surface: #FFFFFF;
+  --sunk: #E8ECEF;
+  --fg: #17212B;
+  --muted: #5A6672;
+  --faint: #8C97A1;
+  --line: #D3DAE0;
+  --accent: #2552B8;
+  --accent-soft: #DCE5F7;
+  --credit: #187449;
+  --credit-soft: #DDF0E5;
+  --exit: #B1372A;
+  --exit-soft: #F7DFDB;
+  --warn: #9A6400;
+  --warn-soft: #F6EAD0;
+  --f-display: "Archivo", "Arial Narrow", "Helvetica Neue", Arial, sans-serif;
+  --f-body: "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0E1317; --surface: #151C22; --sunk: #1B242B; --fg: #E2E8EC; --muted: #98A5B0;
+    --faint: #6C7983; --line: #2C3943; --accent: #86A8FF; --accent-soft: #1E2B47;
+    --credit: #55C590; --credit-soft: #163126; --exit: #F07C66; --exit-soft: #3A1E1A;
+    --warn: #E5B54A; --warn-soft: #34290F;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0E1317; --surface: #151C22; --sunk: #1B242B; --fg: #E2E8EC; --muted: #98A5B0;
+  --faint: #6C7983; --line: #2C3943; --accent: #86A8FF; --accent-soft: #1E2B47;
+  --credit: #55C590; --credit-soft: #163126; --exit: #F07C66; --exit-soft: #3A1E1A;
+  --warn: #E5B54A; --warn-soft: #34290F;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; }
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font: 400 15px/1.5 var(--f-body);
+  -webkit-font-smoothing: antialiased;
+}
+.wrap {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding-inline: 20px;
+  padding-block: 20px 56px;
+  display: grid;
+  gap: 16px;
+}
+.num, .mono { font-family: var(--f-mono); font-variant-numeric: tabular-nums; }
+h1, h2 { font-family: var(--f-display); font-stretch: 85%; margin: 0; line-height: 1.1; text-wrap: balance; }
+h1 { font-size: 30px; font-weight: 700; letter-spacing: -0.01em; }
+h2 { font-size: 17px; font-weight: 650; letter-spacing: 0.005em; }
+.eyebrow { font: 500 11px/1.3 var(--f-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.muted { color: var(--muted); }
+.pos { color: var(--credit); }
+.neg { color: var(--exit); }
+
+/* ── top bar ── */
+.top { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 24px; padding-block: 4px 4px; }
+.brand { display: grid; gap: 4px; }
+.status { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.pill {
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 5px 10px; border-radius: 999px;
+  background: var(--surface); border: 1px solid var(--line);
+  font-size: 13px; white-space: nowrap;
+}
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--faint); flex: none; }
+.dot.ok { background: var(--credit); box-shadow: 0 0 0 3px var(--credit-soft); }
+.dot.bad { background: var(--exit); box-shadow: 0 0 0 3px var(--exit-soft); }
+.dot.warn { background: var(--warn); box-shadow: 0 0 0 3px var(--warn-soft); }
+.asof { font-size: 12px; color: var(--muted); }
+button.ghost {
+  font: 500 13px var(--f-body); color: var(--fg); background: transparent;
+  border: 1px solid var(--line); border-radius: 8px; padding: 5px 10px; cursor: pointer;
+}
+button.ghost:hover { background: var(--sunk); }
+form.signout { display: contents; }
+button:focus-visible, [role="tab"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.banner { padding: 10px 14px; border-radius: 10px; font-size: 14px; border: 1px solid; }
+.banner.err { background: var(--exit-soft); border-color: var(--exit); color: var(--fg); }
+.banner.demo { background: var(--warn-soft); border-color: var(--warn); color: var(--fg); }
+
+/* ── cards ── */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 18px 20px;
+  min-width: 0;
+  display: grid;
+  gap: 14px;
+  align-content: start;
+}
+.card-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 16px; }
+.grid-2 { display: grid; grid-template-columns: 1.15fr 1fr; gap: 16px; }
+.grid-2b { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+@media (max-width: 900px) { .grid-2, .grid-2b { grid-template-columns: 1fr; } }
+
+/* ── where we are ── */
+.track { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; position: relative; }
+.station {
+  position: relative; padding: 12px 14px 12px; margin-right: 22px;
+  border: 1px solid var(--line); border-radius: 12px; background: var(--bg);
+  min-width: 0; display: grid; gap: 4px; align-content: start;
+}
+.station:last-child { margin-right: 0; }
+.station:not(:last-child)::after {
+  content: ""; position: absolute; right: -17px; top: 50%; width: 12px; height: 12px;
+  border-top: 2px solid var(--faint); border-right: 2px solid var(--faint);
+  transform: translateY(-50%) rotate(45deg);
+}
+.station .s-name { font: 650 15px var(--f-display); font-stretch: 90%; }
+.station .s-sub { font-size: 12.5px; color: var(--muted); }
+.station .s-tag { display: none; }
+.station.here { background: var(--accent-soft); border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.station.here .s-tag {
+  display: inline-block; justify-self: start;
+  font: 500 10.5px var(--f-mono); letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--accent);
+}
+.station.here .s-sub { color: var(--fg); }
+.loop-note { font-size: 12px; color: var(--faint); }
+
+/* ── bot switcher: one dashboard, two bots ── */
+.botswitch { margin-top: 8px; width: fit-content; max-width: 100%; }
+body[data-bot="rotation"] .wheel-only, body[data-bot="wheel"] .rot-only { display: none !important; }
+
+/* ── rotation: Fear & Greed gauge, the rule, the history line ── */
+.fg-gauge { position: relative; padding-top: 24px; padding-bottom: 22px; }
+.fg-bar { display: flex; height: 12px; border-radius: 6px; overflow: hidden; }
+.fg-bar span { height: 100%; }
+.fg-bar .b0 { background: var(--exit); opacity: .55; }
+.fg-bar .b1 { background: var(--exit-soft); }
+.fg-bar .b2 { background: var(--sunk); }
+.fg-bar .b3 { background: var(--credit-soft); }
+.fg-bar .b4 { background: var(--credit); opacity: .55; }
+.fg-mark { position: absolute; top: 0; transform: translateX(-50%); font: 500 12px var(--f-mono); white-space: nowrap; }
+.fg-mark::after { content: ""; position: absolute; left: 50%; top: 18px; width: 2px; height: 16px; background: var(--fg); transform: translateX(-50%); }
+.fg-mark.sig { top: auto; bottom: 0; color: var(--muted); font-weight: 400; font-size: 11.5px; }
+.fg-mark.sig::after { top: auto; bottom: 16px; width: 1px; height: 18px; background: var(--muted); }
+.fg-names { position: relative; height: 16px; margin-top: 4px; font-size: 11.5px; color: var(--muted); }
+.fg-names span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+.fg-gauge.has-sig .fg-names { margin-bottom: 4px; }
+.rule { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+.rule .lv { position: relative; border: 1px solid var(--line); border-radius: 12px; background: var(--bg);
+  padding: 10px 12px; display: grid; gap: 3px; align-content: start; min-width: 0; }
+.rule .lv .n { font-size: 12.5px; color: var(--muted); }
+.rule .lv .f { font: 600 18px var(--f-mono); }
+.rule .lv .b { font: 400 11.5px var(--f-mono); color: var(--faint); }
+.rule .lv .s-tag { display: none; }
+.rule .lv.here { background: var(--accent-soft); border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.rule .lv.here .s-tag { display: block; position: absolute; top: -9px; left: 10px; padding: 0 6px; border-radius: 6px;
+  background: var(--accent); color: var(--surface); font: 600 10.5px var(--f-mono); letter-spacing: .06em; text-transform: uppercase; }
+@media (max-width: 700px) { .rule { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 420px) { .rule { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.fg-spark svg { display: block; width: 100%; height: auto; overflow: visible; }
+@media (max-width: 700px) {
+  .track { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .station { margin-right: 0; }
+  .station::after { display: none; }
+}
+.next-row { display: flex; flex-wrap: wrap; gap: 10px 28px; align-items: baseline; }
+.next-row .label { font-size: 13px; color: var(--muted); }
+.next-row .val { font-weight: 600; }
+.gate { display: grid; gap: 8px; }
+.gate-bar { position: relative; height: 10px; border-radius: 6px; overflow: hidden; display: flex; }
+.gate-bar .below { background: var(--exit-soft); }
+.gate-bar .above { background: var(--credit-soft); flex: 1; }
+.gate-wrap { position: relative; padding-top: 22px; padding-bottom: 20px; }
+.gate-mark { position: absolute; top: 0; transform: translateX(-50%); font: 500 12px var(--f-mono); white-space: nowrap; }
+.gate-mark::after { content: ""; position: absolute; left: 50%; top: 18px; width: 2px; height: 14px; background: var(--fg); transform: translateX(-50%); }
+.gate-ema { position: absolute; bottom: 0; transform: translateX(-50%); font: 400 11.5px var(--f-mono); color: var(--muted); white-space: nowrap; }
+.gate-ema::before { content: ""; position: absolute; left: 50%; bottom: 16px; width: 1px; height: 18px; background: var(--muted); }
+
+/* ── KPI tiles ── */
+.kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+@media (max-width: 900px) { .kpis { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 460px) { .kpis { grid-template-columns: 1fr; } }
+.kpi { padding: 14px 16px; gap: 6px; }
+.kpi .k-label { font-size: 12.5px; color: var(--muted); }
+.kpi .k-val { font: 500 24px/1.15 var(--f-mono); font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+.kpi .k-sub { font-size: 12.5px; color: var(--muted); }
+.meter { height: 6px; border-radius: 4px; background: var(--sunk); overflow: hidden; }
+.meter > i { display: block; height: 100%; background: var(--credit); border-radius: 4px; }
+
+/* ── performance ── */
+.tabs { display: inline-flex; background: var(--sunk); border-radius: 9px; padding: 3px; gap: 2px; }
+.tabs [role="tab"] {
+  font: 500 13px var(--f-mono); color: var(--muted); background: transparent;
+  border: 0; border-radius: 7px; padding: 5px 11px; cursor: pointer; min-width: 40px;
+}
+.tabs [role="tab"][aria-selected="true"] { background: var(--surface); color: var(--fg); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+.stats { display: flex; flex-wrap: wrap; gap: 8px 28px; }
+.custom-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 10px 12px;
+  background: var(--bg); border: 1px solid var(--line); border-radius: 10px; font-size: 13px; color: var(--muted); }
+.custom-row label { display: inline-flex; align-items: center; gap: 8px; }
+.scale-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; font-size: 13.5px; color: var(--muted); }
+.scale-row .money { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); padding-left: 8px; }
+.scale-row .money input { font: 500 13px var(--f-mono); color: var(--fg); background: transparent; border: 0; padding: 5px 8px 5px 4px; width: 120px; }
+.scale-row .money:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
+.scale-row .money input:focus { outline: none; }
+.scale-note { font-size: 13px; padding: 8px 12px; border-radius: 8px; background: var(--accent-soft); color: var(--fg); }
+.scale-note:empty { display: none; }
+.custom-row input, .custom-row select {
+  font: 500 13px var(--f-mono); color: var(--fg); background: var(--surface);
+  border: 1px solid var(--line); border-radius: 7px; padding: 5px 8px; }
+.custom-row input:focus-visible, .custom-row select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+#c-note { flex-basis: 100%; }
+#c-note:empty { display: none; }
+.stat { display: grid; gap: 1px; }
+.stat .l { font-size: 12px; color: var(--muted); }
+.stat .v { font: 500 16px var(--f-mono); font-variant-numeric: tabular-nums; }
+.chart-wrap { position: relative; min-width: 0; }
+.chart-wrap svg { display: block; width: 100%; height: auto; overflow: visible; user-select: none; -webkit-user-select: none; }
+/* horizontal drags measure a period; vertical swipes still scroll the page */
+#hit { cursor: crosshair; touch-action: pan-y; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 12.5px; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 7px; }
+.sw { width: 22px; height: 0; border-top: 2px solid var(--accent); }
+.sw.spy { border-top: 2px dashed var(--muted); }
+/* hover / drag readout: a fixed line above the chart, so nothing covers the lines */
+.readout { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 20px; min-height: 22px; font-size: 13px; }
+.readout.idle { color: var(--faint); }
+.readout .when { color: var(--muted); }
+.readout .it { display: inline-flex; gap: 7px; align-items: baseline; }
+.readout .it .l { color: var(--muted); }
+.readout .it .v { font: 500 13.5px var(--f-mono); font-variant-numeric: tabular-nums; }
+@media (max-width: 900px) { .readout { min-height: 40px; } }   /* room to wrap without the chart jumping */
+.foot { font-size: 12px; color: var(--faint); max-width: 90ch; }
+
+/* ── strategy vs buy & hold ── */
+.cmp-wrap { overflow-x: auto; min-width: 0; }
+table.cmp { width: 100%; border-collapse: collapse; font-size: 14px; min-width: 520px; }
+table.cmp th { text-align: right; font: 500 12px var(--f-body); color: var(--muted); padding: 0 10px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+table.cmp th:first-child { text-align: left; padding-left: 0; }
+table.cmp td { padding: 9px 10px; border-bottom: 1px solid var(--line); text-align: right; font: 500 14px var(--f-mono); font-variant-numeric: tabular-nums; white-space: nowrap; vertical-align: top; }
+table.cmp td:first-child { text-align: left; font: 500 14px var(--f-body); white-space: normal; padding-left: 0; }
+table.cmp td:first-child small { display: block; font: 400 12px var(--f-body); color: var(--muted); margin-top: 1px; }
+table.cmp tr:last-child td { border-bottom: 0; }
+table.cmp td.win { font-weight: 600; }
+table.cmp td.win::after { content: " \2022"; color: var(--accent); }
+.edge.good { color: var(--credit); }
+.edge.bad { color: var(--exit); }
+.callout.info { border-left-color: var(--accent); background: var(--accent-soft); }
+.relgrid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 760px) { .relgrid { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 420px) { .relgrid { grid-template-columns: 1fr; } }
+.rel { background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; display: grid; gap: 3px; align-content: start; min-width: 0; }
+.rel .l { font-size: 12.5px; color: var(--muted); }
+.rel .v { font: 500 19px var(--f-mono); font-variant-numeric: tabular-nums; }
+.rel .n { font-size: 12px; color: var(--muted); }
+
+/* ── position ── */
+.contract { font: 650 20px var(--f-display); font-stretch: 88%; }
+.chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border-radius: 999px; font: 500 12.5px var(--f-mono); background: var(--sunk); white-space: nowrap; }
+.chip.otm { background: var(--credit-soft); color: var(--credit); }
+.chip.itm { background: var(--exit-soft); color: var(--exit); }
+dl.facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 20px; margin: 0; }
+@media (max-width: 460px) { dl.facts { grid-template-columns: 1fr; } }
+dl.facts div { display: grid; gap: 1px; min-width: 0; }
+dl.facts dt { font-size: 12px; color: var(--muted); }
+dl.facts dd { margin: 0; font: 500 15px var(--f-mono); font-variant-numeric: tabular-nums; }
+dl.facts dd small { font: 400 12px var(--f-body); color: var(--muted); }
+.ruler svg { display: block; width: 100%; height: auto; }
+.note { font-size: 13px; color: var(--muted); }
+.callout { border-left: 3px solid var(--warn); background: var(--warn-soft); padding: 8px 12px; border-radius: 6px; font-size: 13px; }
+.empty { color: var(--muted); font-size: 14px; padding: 6px 0; }
+.sub-block { border-top: 1px solid var(--line); padding-top: 12px; display: grid; gap: 10px; }
+
+/* ── greeks ── */
+.greeks { display: grid; gap: 0; }
+.g-row { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 4px 14px; padding-block: 11px; border-bottom: 1px solid var(--line); align-items: baseline; }
+.g-row:last-child { border-bottom: 0; }
+.g-name { font: 650 15px var(--f-display); font-stretch: 90%; }
+.g-name small { display: block; font: 400 13px var(--f-body); color: var(--faint); }
+.g-val { font: 500 21px var(--f-mono); font-variant-numeric: tabular-nums; }
+.g-val .u { font: 400 13px var(--f-body); color: var(--muted); margin-left: 4px; }
+.g-exp { grid-column: 2; font-size: 13px; color: var(--muted); }
+.g-per { grid-column: 2; font: 400 11.5px var(--f-mono); color: var(--faint); }
+
+/* ── scenarios ── */
+.scen { display: grid; gap: 4px; }
+.sc-row { display: grid; grid-template-columns: 52px 74px minmax(0, 1fr) 96px; gap: 10px; align-items: center; font-size: 13px; }
+.sc-row .m { font: 500 13px var(--f-mono); }
+.sc-row .p { font: 400 12.5px var(--f-mono); color: var(--muted); }
+.sc-row .v { font: 500 13px var(--f-mono); text-align: right; font-variant-numeric: tabular-nums; }
+.sc-bar { position: relative; height: 14px; }
+.sc-bar::before { content: ""; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1px; background: var(--line); }
+.sc-bar i { position: absolute; top: 2px; height: 10px; border-radius: 3px; }
+.sc-row.now { background: var(--sunk); border-radius: 6px; }
+@media (max-width: 460px) { .sc-row { grid-template-columns: 44px minmax(0, 1fr) 84px; } .sc-row .p { display: none; } }
+
+/* ── activity + log ── */
+ul.feed { list-style: none; margin: 0; padding: 0; display: grid; }
+ul.feed li { display: grid; grid-template-columns: 112px minmax(0, 1fr) auto; gap: 12px; padding-block: 9px; border-bottom: 1px solid var(--line); align-items: baseline; font-size: 14px; }
+ul.feed li:last-child { border-bottom: 0; }
+ul.feed .d { font: 400 12px var(--f-mono); color: var(--muted); }
+ul.feed .a { font: 500 13.5px var(--f-mono); text-align: right; white-space: nowrap; }
+.badge { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px; font: 500 11px var(--f-mono); background: var(--sunk); color: var(--muted); vertical-align: 1px; }
+.badge.asn { background: var(--accent-soft); color: var(--accent); }
+.badge.dim { opacity: .7; }
+.log { font: 400 12px/1.55 var(--f-mono); background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; max-height: 360px; overflow: auto; }
+.log div { white-space: pre-wrap; word-break: break-word; }
+.log .t { color: var(--faint); margin-right: 8px; }
+.log .error { color: var(--exit); }
+.log .trade { color: var(--accent); }
+footer { font-size: 12.5px; color: var(--faint); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 20px; padding-top: 4px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .meter > i, .gate-mark { transition: all .4s ease; }
+}
+</style>
+<script type="application/json" id="snapshot-data">{"taken":"2026-11-27T17:43:55.421304+00:00","taken_ms":1795801435421,"bots":{"bots":[{"id":"wheel","label":"SPY wheel"}]},"by_bot":{"wheel":{"/api/state":{"asof":"2026-11-27T17:43:56.467712+00:00","demo":false,"ticker":"SPY","preset":"Weekly-Guarded 50\u0394 (1.0x)","market":{"is_open":true,"next_open":"2026-11-30T09:30:00-05:00","next_close":"2026-11-27T13:00:00-05:00","entry_cutoff_min":20,"exit_cutoff_min":15},"account":{"equity":989138.6,"last_equity":989138.6,"day_change":0.0,"day_change_pct":0.0,"cash":989138.6,"options_bp":989138.6},"underlying":{"price":726.275,"price_note":null,"ema":746.6928163569793,"ema_span":125,"gap_pct":-2.734433211316434,"gate_open":false},"stage":"cash","stage_index":0,"next":{"do":"wait","label":"Hold","why":"trend gate: 726.27 below EMA125 746.69"},"options":[],"stock":null,"greeks_total":null,"greeks_note":null,"premium":{"sold":44434.0,"bought":3133.0,"net":41301.0,"trades":7},"scenarios":[{"move":-10,"price":653.6475,"change":-0.0},{"move":-7,"price":675.43575,"change":-0.0},{"move":-5,"price":689.96125,"change":-0.0},{"move":-3,"price":704.4867499999999,"change":-0.0},{"move":-2,"price":711.7495,"change":-0.0},{"move":-1,"price":719.01225,"change":-0.0},{"move":0,"price":726.275,"change":0.0},{"move":1,"price":733.53775,"change":0.0},{"move":2,"price":740.8004999999999,"change":0.0},{"move":3,"price":748.06325,"change":0.0},{"move":5,"price":762.58875,"change":0.0}],"bot":{"log_found":true,"log_name":"wheel_live.log","task":"WheelBot","last_time":"2026-11-27 12:39:54","age_min":4.04109515,"alive":true,"last_decision":{"time":"2026-11-27 12:39:54","text":"hold - trend gate: 726.22 below EMA125 746.70"},"errors_24h":0,"starts_24h":1,"lines":[{"time":"11-27 10:14","text":"hold - trend gate: 722.00 below EMA125 746.63","level":"info"},{"time":"11-27 10:19","text":"hold - trend gate: 722.86 below EMA125 746.64","level":"info"},{"time":"11-27 10:24","text":"hold - trend gate: 723.38 below EMA125 746.64","level":"info"},{"time":"11-27 10:29","text":"hold - trend gate: 722.88 below EMA125 746.64","level":"info"},{"time":"11-27 10:34","text":"hold - trend gate: 723.10 below EMA125 746.64","level":"info"},{"time":"11-27 10:39","text":"hold - trend gate: 725.63 below EMA125 746.67","level":"info"},{"time":"11-27 10:44","text":"hold - trend gate: 725.54 below EMA125 746.68","level":"info"},{"time":"11-27 10:49","text":"hold - trend gate: 725.78 below EMA125 746.68","level":"info"},{"time":"11-27 10:54","text":"hold - trend gate: 724.91 below EMA125 746.67","level":"info"},{"time":"11-27 10:59","text":"hold - trend gate: 725.44 below EMA125 746.68","level":"info"},{"time":"11-27 11:04","text":"hold - trend gate: 725.59 below EMA125 746.68","level":"info"},{"time":"11-27 11:09","text":"hold - trend gate: 725.27 below EMA125 746.67","level":"info"},{"time":"11-27 11:14","text":"hold - trend gate: 724.57 below EMA125 746.67","level":"info"},{"time":"11-27 11:19","text":"hold - trend gate: 724.81 below EMA125 746.67","level":"info"},{"time":"11-27 11:24","text":"hold - trend gate: 725.06 below EMA125 746.67","level":"info"},{"time":"11-27 11:29","text":"hold - trend gate: 725.43 below EMA125 746.67","level":"info"},{"time":"11-27 11:34","text":"hold - trend gate: 726.42 below EMA125 746.69","level":"info"},{"time":"11-27 11:39","text":"hold - trend gate: 725.30 below EMA125 746.68","level":"info"},{"time":"11-27 11:44","text":"hold - trend gate: 726.34 below EMA125 746.68","level":"info"},{"time":"11-27 11:49","text":"hold - trend gate: 726.91 below EMA125 746.70","level":"info"},{"time":"11-27 11:54","text":"hold - trend gate: 727.56 below EMA125 746.71","level":"info"},{"time":"11-27 11:59","text":"hold - trend gate: 726.63 below EMA125 746.70","level":"info"},{"time":"11-27 12:04","text":"hold - trend gate: 726.09 below EMA125 746.69","level":"info"},{"time":"11-27 12:09","text":"hold - trend gate: 726.28 below EMA125 746.69","level":"info"},{"time":"11-27 12:14","text":"hold - trend gate: 726.10 below EMA125 746.69","level":"info"},{"time":"11-27 12:19","text":"hold - trend gate: 726.43 below EMA125 746.69","level":"info"},{"time":"11-27 12:24","text":"hold - trend gate: 726.83 below EMA125 746.71","level":"info"},{"time":"11-27 12:29","text":"hold - trend gate: 726.88 below EMA125 746.70","level":"info"},{"time":"11-27 12:34","text":"hold - trend gate: 726.97 below EMA125 746.70","level":"info"},{"time":"11-27 12:39","text":"hold - trend gate: 726.22 below EMA125 746.70","level":"info"}],"limit_min":12}},"/api/activity":{"items":[{"t":1794927011146,"what":"Sold 1300 SPY","price":738.6,"status":"filled","kind":"order","cash":960180.0},{"t":1794862800000,"what":"Assigned: Nov 16 $751 put","price":null,"status":"opasn","kind":"activity","cash":null},{"t":1794239435516,"what":"Sold 13 \u00d7 Nov 16 $751 put","price":7.14,"status":"filled","kind":"order","cash":9282.0},{"t":1793892028074,"what":"Sold 1300 SPY","price":749.31,"status":"filled","kind":"order","cash":974102.9999999999},{"t":1793891726246,"what":"Bought 13 \u00d7 Nov 10 $762 call","price":2.41,"status":"filled","kind":"order","cash":-3133.0},{"t":1793718537054,"what":"Sold 13 \u00d7 Nov 10 $762 call","price":4.4,"status":"filled","kind":"order","cash":5720.0},{"t":1793653200000,"what":"Expired worthless: Nov 2 $767 call","price":null,"status":"opexp","kind":"activity","cash":null},{"t":1793022609337,"what":"Sold 13 \u00d7 Nov 2 $767 call","price":4.72,"status":"filled","kind":"order","cash":6136.0},{"t":1792785600000,"what":"Expired worthless: Oct 23 $771 call","price":null,"status":"opexp","kind":"activity","cash":null},{"t":1792072209402,"what":"Sold 13 \u00d7 Oct 23 $771 call","price":3.92,"status":"filled","kind":"order","cash":5096.0},{"t":1792008000000,"what":"Assigned: Oct 14 $775 put","price":null,"status":"opasn","kind":"activity","cash":null},{"t":1791316800000,"what":"Called away: Oct 6 $766 call","price":null,"status":"opasn","kind":"activity","cash":null},{"t":1790625600000,"what":"Assigned: Sep 28 $768 put","price":null,"status":"opasn","kind":"activity","cash":null}]},"/api/history?range=1D":{"range":"1D","timeframe":"5Min","intraday":true,"points":[{"t":1795789740000,"equity":989138.6,"ret":0.0,"spy":0.0,"label":"Previous close"},{"t":1795789800000,"equity":989138.6,"ret":0.0,"spy":1.2780800892981725},{"t":1795790100000,"equity":989138.6,"ret":0.0,"spy":0.8901911538998108},{"t":1795790400000,"equity":989138.6,"ret":0.0,"spy":0.7088042416631746},{"t":1795790700000,"equity":989138.6,"ret":0.0,"spy":0.8413562159899524},{"t":1795791000000,"equity":989138.6,"ret":0.0,"spy":0.6083437979628625},{"t":1795791300000,"equity":989138.6,"ret":0.0,"spy":0.6627598716338667},{"t":1795791600000,"equity":989138.6,"ret":0.0,"spy":0.4688154039346859},{"t":1795791900000,"equity":989138.6,"ret":0.0,"spy":0.5274173294265383},{"t":1795792200000,"equity":989138.6,"ret":0.0,"spy":0.6069485140225872},{"t":1795792500000,"equity":989138.6,"ret":0.0,"spy":0.7604297474536059},{"t":1795792800000,"equity":989138.6,"ret":0.0,"spy":0.8204269568857336},{"t":1795793100000,"equity":989138.6,"ret":0.0,"spy":0.9641412027347585},{"t":1795793400000,"equity":989138.6,"ret":0.0,"spy":0.894377005720659},{"t":1795793700000,"equity":989138.6,"ret":0.0,"spy":0.9250732524068717},{"t":1795794000000,"equity":989138.6,"ret":0.0,"spy":1.1943630528812532},{"t":1795794300000,"equity":989138.6,"ret":0.0,"spy":1.2418027068508364},{"t":1795794600000,"equity":989138.6,"ret":0.0,"spy":1.185991349239579},{"t":1795794900000,"equity":989138.6,"ret":0.0,"spy":1.1566903864936418},{"t":1795795200000,"equity":989138.6,"ret":0.0,"spy":1.158085670433917},{"t":1795795500000,"equity":989138.6,"ret":0.0,"spy":1.2292451513882918},{"t":1795795800000,"equity":989138.6,"ret":0.0,"spy":1.1734337937770345},{"t":1795796100000,"equity":989138.6,"ret":0.0,"spy":1.0799497697781435},{"t":1795796400000,"equity":989138.6,"ret":0.0,"spy":1.1204130040463278},{"t":1795796700000,"equity":989138.6,"ret":0.0,"spy":1.153899818613091},{"t":1795797000000,"equity":989138.6,"ret":0.0,"spy":1.201339472582652},{"t":1795797300000,"equity":989138.6,"ret":0.0,"spy":1.3785405329984624},{"t":1795797600000,"equity":989138.6,"ret":0.0,"spy":1.201339472582652},{"t":1795797900000,"equity":989138.6,"ret":0.0,"spy":1.3366820147900027},{"t":1795798200000,"equity":989138.6,"ret":0.0,"spy":1.4413283103111407},{"t":1795798500000,"equity":989138.6,"ret":0.0,"spy":1.5445793218920034},{"t":1795798800000,"equity":989138.6,"ret":0.0,"spy":1.359006557834519},{"t":1795799100000,"equity":989138.6,"ret":0.0,"spy":1.301799916282964},{"t":1795799400000,"equity":989138.6,"ret":0.0,"spy":1.3366820147900027},{"t":1795799700000,"equity":989138.6,"ret":0.0,"spy":1.294823496581543},{"t":1795800000000,"equity":989138.6,"ret":0.0,"spy":1.3729593972373166},{"t":1795800300000,"equity":989138.6,"ret":0.0,"spy":1.4343518906097419},{"t":1795800600000,"equity":989138.6,"ret":0.0,"spy":1.4399330263708654},{"t":1795800900000,"equity":989138.6,"ret":0.0,"spy":1.442723594251416},{"t":1795801200000,"equity":989138.6,"ret":0.0,"spy":1.3241244593274804},{"t":1795801436582,"equity":989138.6,"ret":0.0,"spy":1.3373796567601293,"live":true}],"clipped":false,"bot_start":null,"session":"2026-11-27","ext_source":null,"stats":{"start_equity":989138.6,"end_equity":989138.6,"change":0.0,"ret":0.0,"max_dd":0.0,"spy_ret":1.3373796567601293,"vs_spy":-1.3373796567601293,"start":1795789740000,"end":1795801436582}},"/api/history?range=1W":{"range":"1W","timeframe":"15Min","intraday":true,"points":[{"t":1795185000000,"equity":989138.6,"ret":0.0,"spy":0.0},{"t":1795185900000,"equity":989138.6,"ret":0.0,"spy":-0.1345272627906069},{"t":1795186800000,"equity":989138.6,"ret":0.0,"spy":0.505878561118811},{"t":1795187700000,"equity":989138.6,"ret":0.0,"spy":0.02942783873545185},{"t":1795188600000,"equity":989138.6,"ret":0.0,"spy":-0.4386149297235131},{"t":1795189500000,"equity":989138.6,"ret":0.0,"spy":-0.7665251327756084},{"t":1795190400000,"equity":989138.6,"ret":0.0,"spy":-0.819775507630216},{"t":1795191300000,"equity":989138.6,"ret":0.0,"spy":-0.758117178851192},{"t":1795192200000,"equity":989138.6,"ret":0.0,"spy":-1.128067151525347},{"t":1795193100000,"equity":989138.6,"ret":0.0,"spy":-1.5316489398971567},{"t":1795194000000,"equity":989138.6,"ret":0.0,"spy":-1.3144434635164903},{"t":1795194900000,"equity":989138.6,"ret":0.0,"spy":-1.682992110536563},{"t":1795195800000,"equity":989138.6,"ret":0.0,"spy":-1.7964994885161456},{"t":1795196700000,"equity":989138.6,"ret":0.0,"spy":-1.8987962612631692},{"t":1795197600000,"equity":989138.6,"ret":0.0,"spy":-1.7586636958562885},{"t":1795198500000,"equity":989138.6,"ret":0.0,"spy":-1.9506453104636945},{"t":1795199400000,"equity":989138.6,"ret":0.0,"spy":-1.8959936099550156},{"t":1795200300000,"equity":989138.6,"ret":0.0,"spy":-1.9001975869172294},{"t":1795201200000,"equity":989138.6,"ret":0.0,"spy":-1.7040119953475985},{"t":1795202100000,"equity":989138.6,"ret":0.0,"spy":-2.2028839281960755},{"t":1795203000000,"equity":989138.6,"ret":0.0,"spy":-2.6541107888062188},{"t":1795203900000,"equity":989138.6,"ret":0.0,"spy":-2.4327013354633498},{"t":1795204800000,"equity":989138.6,"ret":0.0,"spy":-2.6169756589733972},{"t":1795205700000,"equity":989138.6,"ret":0.0,"spy":-2.8180658903322553},{"t":1795206600000,"equity":989138.6,"ret":0.0,"spy":-2.932974593965898},{"t":1795207500000,"equity":989138.6,"ret":0.0,"spy":-3.316937823180721},{"t":1795208400000,"equity":989138.6,"ret":0.0,"spy":-3.1768052577738515},{"t":1795444200000,"equity":989138.6,"ret":0.0,"spy":1.50922772943205},{"t":1795445100000,"equity":989138.6,"ret":0.0,"spy":0.4960692815403345},{"t":1795446000000,"equity":989138.6,"ret":0.0,"spy":1.0397836353190026},{"t":1795446900000,"equity":989138.6,"ret":0.0,"spy":1.256989111699669},{"t":1795447800000,"equity":989138.6,"ret":0.0,"spy":1.7516570675859322},{"t":1795448700000,"equity":989138.6,"ret":0.0,"spy":1.5947085943302408},{"t":1795449600000,"equity":989138.6,"ret":0.0,"spy":1.4994184498535512},{"t":1795450500000,"equity":989138.6,"ret":0.0,"spy":1.5050237524698362},{"t":1795451400000,"equity":989138.6,"ret":0.0,"spy":1.4797998906965981},{"t":1795452300000,"equity":989138.6,"ret":0.0,"spy":0.9669147013074308},{"t":1795453200000,"equity":989138.6,"ret":0.0,"spy":1.3901150488361935},{"t":1795454100000,"equity":989138.6,"ret":0.0,"spy":1.4517733776152175},{"t":1795455000000,"equity":989138.6,"ret":0.0,"spy":1.2864169504350986},{"t":1795455900000,"equity":989138.6,"ret":0.0,"spy":1.0481915892434301},{"t":1795456800000,"equity":989138.6,"ret":0.0,"spy":1.18972548030436},{"t":1795457700000,"equity":989138.6,"ret":0.0,"spy":1.3971216771065498},{"t":1795458600000,"equity":989138.6,"ret":0.0,"spy":1.4083322823390754},{"t":1795459500000,"equity":989138.6,"ret":0.0,"spy":1.147685710682289},{"t":1795460400000,"equity":989138.6,"ret":0.0,"spy":1.0692114740544545},{"t":1795461300000,"equity":989138.6,"ret":0.0,"spy":1.3817070949117882},{"t":1795462200000,"equity":989138.6,"ret":0.0,"spy":1.405529631030955},{"t":1795463100000,"equity":989138.6,"ret":0.0,"spy":1.0636061714381917},{"t":1795464000000,"equity":989138.6,"ret":0.0,"spy":1.2387718781967871},{"t":1795464900000,"equity":989138.6,"ret":0.0,"spy":1.4125362593013113},{"t":1795465800000,"equity":989138.6,"ret":0.0,"spy":1.5302476142430743},{"t":1795466700000,"equity":989138.6,"ret":0.0,"spy":1.5078264037779787},{"t":1795467600000,"equity":989138.6,"ret":0.0,"spy":1.2415745295049074},{"t":1795530600000,"equity":989138.6,"ret":0.0,"spy":0.22000812768878664},{"t":1795531500000,"equity":989138.6,"ret":0.0,"spy":0.5577276103193585},{"t":1795532400000,"equity":989138.6,"ret":0.0,"spy":0.8506046720197169},{"t":1795533300000,"equity":989138.6,"ret":0.0,"spy":0.8435980437493829},{"t":1795534200000,"equity":989138.6,"ret":0.0,"spy":0.17236305545045294},{"t":1795535100000,"equity":989138.6,"ret":0.0,"spy":-0.0196185591569642},{"t":1795536000000,"equity":989138.6,"ret":0.0,"spy":0.12752063452026174},{"t":1795536900000,"equity":989138.6,"ret":0.0,"spy":-0.0280265130813806},{"t":1795537800000,"equity":989138.6,"ret":0.0,"spy":0.1317246114824533},{"t":1795538700000,"equity":989138.6,"ret":0.0,"spy":0.190580288953357},{"t":1795539600000,"equity":989138.6,"ret":0.0,"spy":0.06936561987640477},{"t":1795540500000,"equity":989138.6,"ret":0.0,"spy":0.6390044982553356},{"t":1795541400000,"equity":989138.6,"ret":0.0,"spy":0.7146760835750721},{"t":1795542300000,"equity":989138.6,"ret":0.0,"spy":0.9010523955661931},{"t":1795543200000,"equity":989138.6,"ret":0.0,"spy":0.8001569484732629},{"t":1795544100000,"equity":989138.6,"ret":0.0,"spy":0.6642283600285959},{"t":1795545000000,"equity":989138.6,"ret":0.0,"spy":0.7300906657698336},{"t":1795545900000,"equity":989138.6,"ret":0.0,"spy":0.6446098008716206},{"t":1795546800000,"equity":989138.6,"ret":0.0,"spy":0.4883619904429537},{"t":1795547700000,"equity":989138.6,"ret":0.0,"spy":0.6249912417146675},{"t":1795548600000,"equity":989138.6,"ret":0.0,"spy":0.6950575244180968},{"t":1795549500000,"equity":989138.6,"ret":0.0,"spy":0.5885567747088594},{"t":1795550400000,"equity":989138.6,"ret":0.0,"spy":0.3671473213660237},{"t":1795551300000,"equity":989138.6,"ret":0.0,"spy":0.498871932848477},{"t":1795552200000,"equity":989138.6,"ret":0.0,"spy":0.33842014545759636},{"t":1795553100000,"equity":989138.6,"ret":0.0,"spy":0.4119897422962149},{"t":1795554000000,"equity":989138.6,"ret":0.0,"spy":0.7314919914238827},{"t":1795617000000,"equity":989138.6,"ret":0.0,"spy":-1.460181331539634},{"t":1795617900000,"equity":989138.6,"ret":0.0,"spy":-2.4298986841552184},{"t":1795618800000,"equity":989138.6,"ret":0.0,"spy":-1.4153389106094427},{"t":1795619700000,"equity":989138.6,"ret":0.0,"spy":-1.5722873838651452},{"t":1795620600000,"equity":989138.6,"ret":0.0,"spy":-2.113199086335682},{"t":1795621500000,"equity":989138.6,"ret":0.0,"spy":-2.0473367805944442},{"t":1795622400000,"equity":989138.6,"ret":0.0,"spy":-2.0417314779781703},{"t":1795623300000,"equity":989138.6,"ret":0.0,"spy":-2.0431328036322416},{"t":1795624200000,"equity":989138.6,"ret":0.0,"spy":-1.9436386821933604},{"t":1795625100000,"equity":989138.6,"ret":0.0,"spy":-2.169252112498421},{"t":1795626000000,"equity":989138.6,"ret":0.0,"spy":-1.681590784882503},{"t":1795626900000,"equity":989138.6,"ret":0.0,"spy":-0.8842364877173936},{"t":1795627800000,"equity":989138.6,"ret":0.0,"spy":-0.9627107243452282},{"t":1795628700000,"equity":989138.6,"ret":0.0,"spy":-0.4119897422962149},{"t":1795629600000,"equity":989138.6,"ret":0.0,"spy":-0.37695660094450023},{"t":1795630500000,"equity":989138.6,"ret":0.0,"spy":-0.3110942952032625},{"t":1795631400000,"equity":989138.6,"ret":0.0,"spy":0.19758691722369104},{"t":1795632300000,"equity":989138.6,"ret":0.0,"spy":0.3223049004358103},{"t":1795633200000,"equity":989138.6,"ret":0.0,"spy":0.27115651406228736},{"t":1795634100000,"equity":989138.6,"ret":0.0,"spy":0.437213604069453},{"t":1795635000000,"equity":989138.6,"ret":0.0,"spy":0.5843527977466678},{"t":1795635900000,"equity":989138.6,"ret":0.0,"spy":0.30759098106807325},{"t":1795636800000,"equity":989138.6,"ret":0.0,"spy":0.27395916537045206},{"t":1795637700000,"equity":989138.6,"ret":0.0,"spy":0.3314135171872623},{"t":1795638600000,"equity":989138.6,"ret":0.0,"spy":0.25363994338643003},{"t":1795639500000,"equity":989138.6,"ret":0.0,"spy":0.2214094533428579},{"t":1795640400000,"equity":989138.6,"ret":0.0,"spy":0.4400162553775955},{"t":1795789800000,"equity":989138.6,"ret":0.0,"spy":1.7166239262342176},{"t":1795790700000,"equity":989138.6,"ret":0.0,"spy":1.2780089965106933},{"t":1795791600000,"equity":989138.6,"ret":0.0,"spy":0.9038550468743356},{"t":1795792500000,"equity":989138.6,"ret":0.0,"spy":1.1967321085747162},{"t":1795793400000,"equity":989138.6,"ret":0.0,"spy":1.331259371365312},{"t":1795794300000,"equity":989138.6,"ret":0.0,"spy":1.6801894592284317},{"t":1795795200000,"equity":989138.6,"ret":0.0,"spy":1.596109919984312},{"t":1795796100000,"equity":989138.6,"ret":0.0,"spy":1.5176356833564553},{"t":1795797000000,"equity":989138.6,"ret":0.0,"spy":1.639551015260432},{"t":1795797900000,"equity":989138.6,"ret":0.0,"spy":1.775479603705099},{"t":1795798800000,"equity":989138.6,"ret":0.0,"spy":1.7979008141702169},{"t":1795799700000,"equity":989138.6,"ret":0.0,"spy":1.7334398340830504},{"t":1795800600000,"equity":989138.6,"ret":0.0,"spy":1.879177702106194},{"t":1795801437126,"equity":989138.6,"ret":0.0,"spy":1.775479603705099,"live":true}],"clipped":false,"custom":null,"ext_source":null,"bot_start":"2026-09-21","stats":{"start_equity":989138.6,"end_equity":989138.6,"change":0.0,"ret":0.0,"max_dd":0.0,"spy_ret":1.775479603705099,"vs_spy":-1.775479603705099,"start":1795185000000,"end":1795801437126}},"/api/history?range=1M":{"range":"1M","timeframe":"1H","intraday":true,"points":[{"t":1793367000000,"equity":1007575.48,"ret":0.0,"spy":0.0},{"t":1793370600000,"equity":1003948.48,"ret":-0.3599730314993388,"spy":-0.43605032966456125},{"t":1793374200000,"equity":1004598.48,"ret":-0.2954617355317102,"spy":-0.37694712233050653},{"t":1793377800000,"equity":1003532.48,"ret":-0.4012602609186122,"spy":-0.5017205600357344},{"t":1793381400000,"equity":1001127.48,"ret":-0.639952055998827,"spy":-0.7617746723055485},{"t":1793385000000,"equity":995901.48,"ret":-1.1586228755785077,"spy":-1.300270561349126},{"t":1793388600000,"equity":997656.48,"ret":-0.9844423764659327,"spy":-1.120334130132128},{"t":1793629800000,"equity":1006301.48,"ret":-0.12644214009653876,"spy":-0.25217368462527867},{"t":1793633400000,"equity":1011442.98,"ret":0.38384221100735694,"spy":0.29617273897397656},{"t":1793637000000,"equity":1007250.48,"ret":-0.032255647983814306,"spy":-0.17730962200215306},{"t":1793640600000,"equity":1005976.48,"ret":-0.15869778808035306,"spy":-0.3112768919593334},{"t":1793644200000,"equity":1005274.48,"ret":-0.2283699877253853,"spy":-0.38745435918989823},{"t":1793647800000,"equity":1001257.48,"ret":-0.6270497968053013,"spy":-0.7893561690614392},{"t":1793651400000,"equity":999853.48,"ret":-0.7663941960953657,"spy":-0.9364574850928564},{"t":1793716200000,"equity":997864.48,"ret":-0.963798761756296,"spy":-1.137408390028627},{"t":1793719800000,"equity":1000243.48,"ret":-0.7276874185147886,"spy":-0.8944285376553007},{"t":1793723400000,"equity":1001166.15,"ret":-0.6361141301294837,"spy":-0.7315663663348237},{"t":1793727000000,"equity":1000984.15,"ret":-0.654177293000413,"spy":-0.7473272216238835},{"t":1793730600000,"equity":1001497.0,"ret":-0.6032778804819672,"spy":-0.6606425175339492},{"t":1793734200000,"equity":1000815.15,"ret":-0.6709502299519943,"spy":-0.7906695736688674},{"t":1793737800000,"equity":1000009.15,"ret":-0.750944236951856,"spy":-0.9036223699072754},{"t":1793802600000,"equity":1005572.78,"ret":-0.19876426528362412,"spy":0.2167117602248414},{"t":1793806200000,"equity":1010029.18,"ret":0.24352517987040745,"spy":0.6764033728230201},{"t":1793809800000,"equity":1008900.78,"ret":0.13153357007060773,"spy":0.3638130762562586},{"t":1793813400000,"equity":1011175.78,"ret":0.35732310595728567,"spy":0.9285770574483321},{"t":1793817000000,"equity":1011058.78,"ret":0.3457110726831081,"spy":0.9075625837295487},{"t":1793820600000,"equity":1011825.78,"ret":0.4218344019249143,"spy":0.8681604455068381},{"t":1793824200000,"equity":1011136.78,"ret":0.35345242819921907,"spy":0.8576532086474575},{"t":1793889000000,"equity":1015231.78,"ret":0.7598735927952571,"spy":0.5371824844361495},{"t":1793892600000,"equity":996017.78,"ret":-1.147080316007687,"spy":-1.8492736872520954},{"t":1793896200000,"equity":996017.78,"ret":-1.147080316007687,"spy":-2.039717355328474},{"t":1793899800000,"equity":996017.45,"ret":-1.1471130678964103,"spy":-2.886863327116551},{"t":1793903400000,"equity":996017.45,"ret":-1.1471130678964103,"spy":-3.255930021802511},{"t":1793907000000,"equity":996017.45,"ret":-1.1471130678964103,"spy":-3.399091124011666},{"t":1793910600000,"equity":996017.45,"ret":-1.1471130678964103,"spy":-3.441120071449222},{"t":1793975400000,"equity":995997.17,"ret":-1.1491258203305987,"spy":-3.4884026373164456},{"t":1793979000000,"equity":995997.17,"ret":-1.1491258203305987,"spy":-2.934145892983797},{"t":1793982600000,"equity":995997.17,"ret":-1.1491258203305987,"spy":-2.8264467151750794},{"t":1793986200000,"equity":995997.17,"ret":-1.1491258203305987,"spy":-2.8776694948645876},{"t":1793989800000,"equity":995997.17,"ret":-1.1491258203305987,"spy":-3.160051485460602},{"t":1793993400000,"equity":995997.17,"ret":-1.1491258203305987,"spy":-3.0851874228374765},{"t":1793997000000,"equity":995997.17,"ret":-1.1491258203305987,"spy":-3.075993590585513},{"t":1794234600000,"equity":995997.17,"ret":-1.1491258203305987,"spy":-2.551945152223589},{"t":1794238200000,"equity":995997.17,"ret":-1.1491258203305987,"spy":-1.6062938348787803},{"t":1794241800000,"equity":995503.17,"ret":-1.1981544052659943,"spy":-1.5458772229372975},{"t":1794245400000,"equity":997712.84,"ret":-0.9788487508648025,"spy":-1.1623630775696836},{"t":1794249000000,"equity":997270.84,"ret":-1.0227164321227833,"spy":-1.1991384065775268},{"t":1794252600000,"equity":997556.84,"ret":-0.9943314618970245,"spy":-1.2470776747484869},{"t":1794256200000,"equity":999272.84,"ret":-0.8240216405425049,"spy":-0.8182510704247581},{"t":1794321000000,"equity":995983.39,"ret":-1.150493459805113,"spy":-1.765215792376995},{"t":1794324600000,"equity":996477.39,"ret":-1.1014648748697176,"spy":-1.5511308413669878},{"t":1794328200000,"equity":995710.39,"ret":-1.1775882041115127,"spy":-1.7862302660957785},{"t":1794331800000,"equity":995099.39,"ret":-1.2382288223210747,"spy":-1.9110037038009842},{"t":1794335400000,"equity":994553.39,"ret":-1.292418310933885,"spy":-1.9569728650608131},{"t":1794339000000,"equity":996594.39,"ret":-1.089852841595551,"spy":-1.682471302109323},{"t":1794342600000,"equity":997543.39,"ret":-0.9956663494828155,"spy":-1.5760855289080333},{"t":1794407400000,"equity":1001885.39,"ret":-0.5647308924190964,"spy":-0.6015393101999056},{"t":1794411000000,"equity":1002067.39,"ret":-0.5466677295481559,"spy":-0.6120465470592862},{"t":1794414600000,"equity":1003029.39,"ret":-0.4511910115160722,"spy":-0.27844177677375237},{"t":1794418200000,"equity":1003380.39,"ret":-0.41635491169356165,"spy":-0.08799810869736246},{"t":1794421800000,"equity":1003718.39,"ret":-0.3828090377903992,"spy":0.09587853634189791},{"t":1794425400000,"equity":1003302.39,"ret":-0.42409626720967264,"spy":-0.13396726995718033},{"t":1794429000000,"equity":1003432.39,"ret":-0.4111940080161469,"spy":-0.16286217132049918},{"t":1794493800000,"equity":1000988.39,"ret":-0.6537564808544172,"spy":-0.9706060048858656},{"t":1794497400000,"equity":1002665.39,"ret":-0.487317337257942,"spy":-0.513541201502532},{"t":1794501000000,"equity":1003978.39,"ret":-0.35700451940334776,"spy":0.07223725340828047},{"t":1794504600000,"equity":1003822.39,"ret":-0.37248723043558085,"spy":-0.06435682576374502},{"t":1794508200000,"equity":1003744.39,"ret":-0.38022858595169184,"spy":-0.11689301006068131},{"t":1794511800000,"equity":1003263.39,"ret":-0.42796694496772814,"spy":-0.3546192440043172},{"t":1794515400000,"equity":1002834.39,"ret":-0.4705444003063608,"spy":-0.5424361028658509},{"t":1794580200000,"equity":1004290.39,"ret":-0.3260390973388927,"spy":-0.17205600357245165},{"t":1794583800000,"equity":999688.39,"ret":-0.7827790727896633,"spy":-1.4815203971735524},{"t":1794587400000,"equity":1000338.39,"ret":-0.7182677768220347,"spy":-1.3830150516167983},{"t":1794591000000,"equity":1001053.39,"ret":-0.6473053512576543,"spy":-1.2700622553783902},{"t":1794594600000,"equity":1001703.39,"ret":-0.5827940552900257,"spy":-1.1938847881478365},{"t":1794598200000,"equity":1002639.39,"ret":-0.4898977890966494,"spy":-1.0270824030050751},{"t":1794601800000,"equity":1002392.39,"ret":-0.5144120815643527,"spy":-1.1150805117024376},{"t":1794839400000,"equity":1000962.39,"ret":-0.6563369326931134,"spy":-1.537996795292762},{"t":1794843000000,"equity":996048.39,"ret":-1.1440423302083502,"spy":-2.2695631616275636},{"t":1794846600000,"equity":999298.39,"ret":-0.8214858503702294,"spy":-1.9320181775197676},{"t":1794850200000,"equity":995177.39,"ret":-1.2304874668049637,"spy":-2.3444272242507003},{"t":1794853800000,"equity":991680.39,"ret":-1.5775582391107767,"spy":-2.738448606477717},{"t":1794857400000,"equity":991186.39,"ret":-1.6265868240461723,"spy":-2.7982085161154635},{"t":1794861000000,"equity":990263.39,"ret":-1.7181928643202005,"spy":-2.899997373190788},{"t":1794925800000,"equity":988950.39,"ret":-1.8485056821747947,"spy":-3.0195171924663144},{"t":1794929400000,"equity":989158.39,"ret":-1.827862067465158,"spy":-3.254616617195094},{"t":1794933000000,"equity":989158.39,"ret":-1.827862067465158,"spy":-3.9336467992329816},{"t":1794936600000,"equity":989158.39,"ret":-1.827862067465158,"spy":-3.6814731146076807},{"t":1794940200000,"equity":989158.39,"ret":-1.827862067465158,"spy":-3.685413328429954},{"t":1794943800000,"equity":989158.39,"ret":-1.827862067465158,"spy":-3.9796159604927883},{"t":1794947400000,"equity":989158.39,"ret":-1.827862067465158,"spy":-4.108329612020278},{"t":1795012200000,"equity":989138.6,"ret":-1.8298261883070044,"spy":-3.6814731146076807},{"t":1795015800000,"equity":989138.6,"ret":-1.8298261883070044,"spy":-3.879876014605066},{"t":1795019400000,"equity":989138.6,"ret":-1.8298261883070044,"spy":-4.305340303133775},{"t":1795023000000,"equity":989138.6,"ret":-1.8298261883070044,"spy":-3.7103680159709995},{"t":1795026600000,"equity":989138.6,"ret":-1.8298261883070044,"spy":-3.846305392839311},{"t":1795030200000,"equity":989138.6,"ret":-1.8298261883070044,"spy":-4.012451075678369},{"t":1795033800000,"equity":989138.6,"ret":-1.8298261883070044,"spy":-4.133284299561324},{"t":1795098600000,"equity":989138.6,"ret":-1.8298261883070044,"spy":-3.141663820956675},{"t":1795102200000,"equity":989138.6,"ret":-1.8298261883070044,"spy":-4.025585121752606},{"t":1795105800000,"equity":989138.6,"ret":-1.8298261883070044,"spy":-4.183193674643415},{"t":1795109400000,"equity":989138.6,"ret":-1.8298261883070044,"spy":-4.753211274265146},{"t":1795113000000,"equity":989138.6,"ret":-1.8298261883070044,"spy":-5.223410123722716},{"t":1795116600000,"equity":989138.6,"ret":-1.8298261883070044,"spy":-5.317975255457197},{"t":1795120200000,"equity":989138.6,"ret":-1.8298261883070044,"spy":-5.857784549108203},{"t":1795185000000,"equity":989138.6,"ret":-1.8298261883070044,"spy":-6.274133809661397},{"t":1795188600000,"equity":989138.6,"ret":-1.8298261883070044,"spy":-6.685229451784913},{"t":1795192200000,"equity":989138.6,"ret":-1.8298261883070044,"spy":-7.33142451863722},{"t":1795195800000,"equity":989138.6,"ret":-1.8298261883070044,"spy":-7.957918516378159},{"t":1795199400000,"equity":989138.6,"ret":-1.8298261883070044,"spy":-8.051170243505211},{"t":1795203000000,"equity":989138.6,"ret":-1.8298261883070044,"spy":-8.761722136121264},{"t":1795206600000,"equity":989138.6,"ret":-1.8298261883070044,"spy":-9.023089652998506},{"t":1795444200000,"equity":989138.6,"ret":-1.8298261883070044,"spy":-4.859597047466446},{"t":1795447800000,"equity":989138.6,"ret":-1.8298261883070044,"spy":-4.6323780503822025},{"t":1795451400000,"equity":989138.6,"ret":-1.8298261883070044,"spy":-4.887178544222337},{"t":1795455000000,"equity":989138.6,"ret":-1.8298261883070044,"spy":-5.068428380046763},{"t":1795458600000,"equity":989138.6,"ret":-1.8298261883070044,"spy":-4.954162179200927},{"t":1795462200000,"equity":989138.6,"ret":-1.8298261883070044,"spy":-4.956788988415772},{"t":1795465800000,"equity":989138.6,"ret":-1.8298261883070044,"spy":-4.839895978355091},{"t":1795530600000,"equity":989138.6,"ret":-1.8298261883070044,"spy":-6.067929286295948},{"t":1795534200000,"equity":989138.6,"ret":-1.8298261883070044,"spy":-6.112585042948327},{"t":1795537800000,"equity":989138.6,"ret":-1.8298261883070044,"spy":-6.150673776563609},{"t":1795541400000,"equity":989138.6,"ret":-1.8298261883070044,"spy":-5.604297459875484},{"t":1795545000000,"equity":989138.6,"ret":-1.8298261883070044,"spy":-5.589850009193819},{"t":1795548600000,"equity":989138.6,"ret":-1.8298261883070044,"spy":-5.622685124379412},{"t":1795552200000,"equity":989138.6,"ret":-1.8298261883070044,"spy":-5.95694659696866},{"t":1795617000000,"equity":989138.6,"ret":-1.8298261883070044,"spy":-7.642701410596542},{"t":1795620600000,"equity":989138.6,"ret":-1.8298261883070044,"spy":-8.25474795765584},{"t":1795624200000,"equity":989138.6,"ret":-1.8298261883070044,"spy":-8.095826000157603},{"t":1795627800000,"equity":989138.6,"ret":-1.8298261883070044,"spy":-7.176442774961256},{"t":1795631400000,"equity":989138.6,"ret":-1.8298261883070044,"spy":-6.088943760014709},{"t":1795635000000,"equity":989138.6,"ret":-1.8298261883070044,"spy":-5.726444088365867},{"t":1795638600000,"equity":989138.6,"ret":-1.8298261883070044,"spy":-6.036407575717783},{"t":1795789800000,"equity":989138.6,"ret":-1.8298261883070044,"spy":-4.665213165567783},{"t":1795793400000,"equity":989138.6,"ret":-1.8298261883070044,"spy":-5.026399432609208},{"t":1795797000000,"equity":989138.6,"ret":-1.8298261883070044,"spy":-4.737450418976074},{"t":1795800600000,"equity":989138.6,"ret":-1.8298261883070044,"spy":-4.512858231106676},{"t":1795801437737,"equity":989138.6,"ret":-1.8298261883070044,"spy":-4.6001996375003245,"live":true}],"clipped":false,"custom":null,"ext_source":null,"bot_start":"2026-09-21","stats":{"start_equity":1007575.48,"end_equity":989138.6,"change":-18436.880000000005,"ret":-1.8298261883070044,"max_dd":-2.5887083637196606,"spy_ret":-4.6001996375003245,"vs_spy":2.77037344919332,"start":1793367000000,"end":1795801437737}},"/api/history?range=1Y":{"range":"1Y","timeframe":"1D","intraday":false,"points":[{"t":1789997400000,"equity":1000000.0,"ret":0.0,"spy":0.0,"label":"Bot started \u00b7 market open"},{"t":1790035200000,"equity":1002690.31,"ret":0.26903099999999736,"spy":0.9460346544409193},{"t":1790121600000,"equity":1003509.31,"ret":0.3509310000000099,"spy":0.9303739897239982},{"t":1790208000000,"equity":1001000.31,"ret":0.10003100000000043,"spy":0.20345813578057648},{"t":1790294400000,"equity":1000571.31,"ret":0.057130999999999155,"spy":0.12123964601677972},{"t":1790380800000,"equity":1004094.31,"ret":0.40943100000001564,"spy":0.6654477449295371},{"t":1790640000000,"equity":1002300.31,"ret":0.2300310000000083,"spy":-0.08365405069618026},{"t":1790726400000,"equity":1000921.59,"ret":0.09215899999999166,"spy":-0.26766686111990845},{"t":1790812800000,"equity":1000258.59,"ret":0.02585900000000585,"spy":-0.47256055783287954},{"t":1790899200000,"equity":1002143.59,"ret":0.2143589999999973,"spy":-0.29507302437451477},{"t":1790985600000,"equity":1006992.59,"ret":0.6992590000000076,"spy":0.4422832727135173},{"t":1791244800000,"equity":1009943.59,"ret":0.9943590000000002,"spy":1.1196070217200482},{"t":1791331200000,"equity":1009384.59,"ret":0.9384590000000026,"spy":1.6755606191704908},{"t":1791417600000,"equity":1011593.88,"ret":1.1593879999999945,"spy":1.4315152606652504},{"t":1791504000000,"equity":1010384.88,"ret":1.038487999999993,"spy":1.0021520363431735},{"t":1791590400000,"equity":1013387.88,"ret":1.3387880000000019,"spy":1.6076977387305291},{"t":1791849600000,"equity":1013972.88,"ret":1.3972880000000076,"spy":1.546360135255953},{"t":1791936000000,"equity":1014492.88,"ret":1.449287999999993,"spy":1.5346146367182678},{"t":1792022400000,"equity":1008577.88,"ret":0.8577880000000038,"spy":0.4370630511412177},{"t":1792108800000,"equity":1008772.19,"ret":0.8772189999999958,"spy":0.7228701822248773},{"t":1792195200000,"equity":1002480.19,"ret":0.24801899999999932,"spy":-0.3916471234621577},{"t":1792454400000,"equity":1006081.19,"ret":0.6081189999999959,"spy":0.02988576850144753},{"t":1792540800000,"equity":1008733.19,"ret":0.8733189999999835,"spy":0.3652850045220202},{"t":1792627200000,"equity":1012204.19,"ret":1.2204189999999837,"spy":0.8925273833247926},{"t":1792713600000,"equity":1005652.19,"ret":0.5652189999999946,"spy":-0.2989881905537395},{"t":1792800000000,"equity":1001154.19,"ret":0.11541900000000549,"spy":-0.8197052923911263},{"t":1793059200000,"equity":1007536.48,"ret":0.7536479999999957,"spy":-0.1149753801300113},{"t":1793145600000,"equity":1010591.48,"ret":1.0591479999999986,"spy":0.4448933834996671},{"t":1793232000000,"equity":1012814.48,"ret":1.2814480000000072,"spy":0.790733062664839},{"t":1793318400000,"equity":1015609.48,"ret":1.5609479999999953,"spy":0.40574172170737555},{"t":1793404800000,"equity":1001192.48,"ret":0.11924800000000513,"spy":-1.374353834448494},{"t":1793667600000,"equity":997058.48,"ret":-0.2941520000000031,"spy":-1.846783886742065},{"t":1793754000000,"equity":1000073.78,"ret":0.007378000000013429,"spy":-1.5531464232999337},{"t":1793840400000,"equity":1009849.78,"ret":0.9849779999999919,"spy":0.07295259647295271},{"t":1793926800000,"equity":995997.17,"ret":-0.4002830000000013,"spy":-4.339439687517532},{"t":1794013200000,"equity":995997.17,"ret":-0.4002830000000013,"spy":-4.040582002503101},{"t":1794272400000,"equity":998258.39,"ret":-0.1741609999999949,"spy":-1.7697856185505678},{"t":1794358800000,"equity":998219.39,"ret":-0.17806099999999603,"spy":-2.131285962432683},{"t":1794445200000,"equity":1003445.39,"ret":0.34453899999999926,"spy":-0.8405861786803581},{"t":1794531600000,"equity":1002860.39,"ret":0.2860389999999935,"spy":-1.1916460794178407},{"t":1794618000000,"equity":1001911.39,"ret":0.19113900000000683,"spy":-1.5505363125137839},{"t":1794877200000,"equity":990913.39,"ret":-0.9086609999999995,"spy":-3.432426189329596},{"t":1794963600000,"equity":989138.6,"ret":-1.086140000000002,"spy":-4.412522789529794},{"t":1795050000000,"equity":989138.6,"ret":-1.086140000000002,"spy":-4.7048551975788495},{"t":1795136400000,"equity":989138.6,"ret":-1.086140000000002,"spy":-6.5749995758569995},{"t":1795222800000,"equity":989138.6,"ret":-1.086140000000002,"spy":-9.975973930213478},{"t":1795482000000,"equity":989138.6,"ret":-1.086140000000002,"spy":-5.73715401350211},{"t":1795568400000,"equity":989138.6,"ret":-1.086140000000002,"spy":-6.195228456471835},{"t":1795654800000,"equity":989138.6,"ret":-1.086140000000002,"spy":-6.466679978231671},{"t":1795801438457,"equity":989138.6,"ret":-1.086140000000002,"spy":-5.212521745485487,"live":true}],"clipped":true,"custom":null,"ext_source":null,"bot_start":"2026-09-21","stats":{"start_equity":1000000.0,"end_equity":989138.6,"change":-10861.400000000023,"ret":-1.086140000000002,"max_dd":-2.606403398282575,"spy_ret":-5.212521745485487,"vs_spy":4.126381745485485,"start":1789997400000,"end":1795801438457}},"/api/history?range=ALL":{"range":"ALL","timeframe":"1D","intraday":false,"points":[{"t":1789997400000,"equity":1000000.0,"ret":0.0,"spy":0.0,"label":"Bot started \u00b7 market open"},{"t":1790035200000,"equity":1002690.31,"ret":0.26903099999999736,"spy":0.9460346544409193},{"t":1790121600000,"equity":1003509.31,"ret":0.3509310000000099,"spy":0.9303739897239982},{"t":1790208000000,"equity":1001000.31,"ret":0.10003100000000043,"spy":0.20345813578057648},{"t":1790294400000,"equity":1000571.31,"ret":0.057130999999999155,"spy":0.12123964601677972},{"t":1790380800000,"equity":1004094.31,"ret":0.40943100000001564,"spy":0.6654477449295371},{"t":1790640000000,"equity":1002300.31,"ret":0.2300310000000083,"spy":-0.08365405069618026},{"t":1790726400000,"equity":1000921.59,"ret":0.09215899999999166,"spy":-0.26766686111990845},{"t":1790812800000,"equity":1000258.59,"ret":0.02585900000000585,"spy":-0.47256055783287954},{"t":1790899200000,"equity":1002143.59,"ret":0.2143589999999973,"spy":-0.29507302437451477},{"t":1790985600000,"equity":1006992.59,"ret":0.6992590000000076,"spy":0.4422832727135173},{"t":1791244800000,"equity":1009943.59,"ret":0.9943590000000002,"spy":1.1196070217200482},{"t":1791331200000,"equity":1009384.59,"ret":0.9384590000000026,"spy":1.6755606191704908},{"t":1791417600000,"equity":1011593.88,"ret":1.1593879999999945,"spy":1.4315152606652504},{"t":1791504000000,"equity":1010384.88,"ret":1.038487999999993,"spy":1.0021520363431735},{"t":1791590400000,"equity":1013387.88,"ret":1.3387880000000019,"spy":1.6076977387305291},{"t":1791849600000,"equity":1013972.88,"ret":1.3972880000000076,"spy":1.546360135255953},{"t":1791936000000,"equity":1014492.88,"ret":1.449287999999993,"spy":1.5346146367182678},{"t":1792022400000,"equity":1008577.88,"ret":0.8577880000000038,"spy":0.4370630511412177},{"t":1792108800000,"equity":1008772.19,"ret":0.8772189999999958,"spy":0.7228701822248773},{"t":1792195200000,"equity":1002480.19,"ret":0.24801899999999932,"spy":-0.3916471234621577},{"t":1792454400000,"equity":1006081.19,"ret":0.6081189999999959,"spy":0.02988576850144753},{"t":1792540800000,"equity":1008733.19,"ret":0.8733189999999835,"spy":0.3652850045220202},{"t":1792627200000,"equity":1012204.19,"ret":1.2204189999999837,"spy":0.8925273833247926},{"t":1792713600000,"equity":1005652.19,"ret":0.5652189999999946,"spy":-0.2989881905537395},{"t":1792800000000,"equity":1001154.19,"ret":0.11541900000000549,"spy":-0.8197052923911263},{"t":1793059200000,"equity":1007536.48,"ret":0.7536479999999957,"spy":-0.1149753801300113},{"t":1793145600000,"equity":1010591.48,"ret":1.0591479999999986,"spy":0.4448933834996671},{"t":1793232000000,"equity":1012814.48,"ret":1.2814480000000072,"spy":0.790733062664839},{"t":1793318400000,"equity":1015609.48,"ret":1.5609479999999953,"spy":0.40574172170737555},{"t":1793404800000,"equity":1001192.48,"ret":0.11924800000000513,"spy":-1.374353834448494},{"t":1793667600000,"equity":997058.48,"ret":-0.2941520000000031,"spy":-1.846783886742065},{"t":1793754000000,"equity":1000073.78,"ret":0.007378000000013429,"spy":-1.5531464232999337},{"t":1793840400000,"equity":1009849.78,"ret":0.9849779999999919,"spy":0.07295259647295271},{"t":1793926800000,"equity":995997.17,"ret":-0.4002830000000013,"spy":-4.339439687517532},{"t":1794013200000,"equity":995997.17,"ret":-0.4002830000000013,"spy":-4.040582002503101},{"t":1794272400000,"equity":998258.39,"ret":-0.1741609999999949,"spy":-1.7697856185505678},{"t":1794358800000,"equity":998219.39,"ret":-0.17806099999999603,"spy":-2.131285962432683},{"t":1794445200000,"equity":1003445.39,"ret":0.34453899999999926,"spy":-0.8405861786803581},{"t":1794531600000,"equity":1002860.39,"ret":0.2860389999999935,"spy":-1.1916460794178407},{"t":1794618000000,"equity":1001911.39,"ret":0.19113900000000683,"spy":-1.5505363125137839},{"t":1794877200000,"equity":990913.39,"ret":-0.9086609999999995,"spy":-3.432426189329596},{"t":1794963600000,"equity":989138.6,"ret":-1.086140000000002,"spy":-4.412522789529794},{"t":1795050000000,"equity":989138.6,"ret":-1.086140000000002,"spy":-4.7048551975788495},{"t":1795136400000,"equity":989138.6,"ret":-1.086140000000002,"spy":-6.5749995758569995},{"t":1795222800000,"equity":989138.6,"ret":-1.086140000000002,"spy":-9.975973930213478},{"t":1795482000000,"equity":989138.6,"ret":-1.086140000000002,"spy":-5.73715401350211},{"t":1795568400000,"equity":989138.6,"ret":-1.086140000000002,"spy":-6.195228456471835},{"t":1795654800000,"equity":989138.6,"ret":-1.086140000000002,"spy":-6.466679978231671},{"t":1795801438829,"equity":989138.6,"ret":-1.086140000000002,"spy":-5.208606579306263,"live":true}],"clipped":true,"custom":null,"ext_source":null,"bot_start":"2026-09-21","stats":{"start_equity":1000000.0,"end_equity":989138.6,"change":-10861.400000000023,"ret":-1.086140000000002,"max_dd":-2.606403398282575,"spy_ret":-5.208606579306263,"vs_spy":4.122466579306261,"start":1789997400000,"end":1795801438829}},"/api/compare":{"n":48,"rf":0.04,"metrics":[{"key":"tot","label":"Total return","fmt":"pct","better":"higher","note":"","strat":-1.086140000000002,"spy":-6.466679978231671},{"key":"pl","label":"Profit / loss","fmt":"usd","better":"higher","note":"","strat":-10861.400000000023,"spy":-64666.799782316666},{"key":"ann","label":"Annualized return","fmt":"pct","better":"higher","note":"this period compounded over a year","strat":-5.572163866818403,"spy":-29.599889896888044},{"key":"vol","label":"Volatility (annualized)","fmt":"pct","better":"lower","note":"how much the value swings day to day","strat":7.246014745202394,"spy":21.60948383497088},{"key":"mdd","label":"Max drawdown","fmt":"pct","better":"higher","note":"worst drop from a high, at daily closes","strat":-2.606403398282575,"spy":-11.45952328999218},{"key":"worst","label":"Worst day","fmt":"pct","better":"higher","note":"","strat":-1.419541692344184,"spy":-4.409175675851895},{"key":"best","label":"Best day","fmt":"pct","better":null,"note":"","strat":0.9775278779931673,"spy":4.708542932111737},{"key":"up_days","label":"Positive days","fmt":"pctplain","better":"higher","note":"","strat":45.83333333333333,"spy":41.66666666666667},{"key":"sharpe","label":"Sharpe ratio","fmt":"ratio","better":"higher","note":"return above a 4.0% risk-free rate, per unit of volatility","strat":-1.3075787990439063,"spy":-1.7021538341962932},{"key":"sortino","label":"Sortino ratio","fmt":"ratio","better":"higher","note":"like Sharpe, counting only downside swings","strat":-1.5567689212702973,"spy":-2.2307338205355154},{"key":"calmar","label":"Calmar ratio","fmt":"ratio","better":"higher","note":"annualized return divided by max drawdown","strat":-2.13787469372164,"spy":-2.582994872285673}],"relative":[{"label":"Beta to SPY","value":0.21546607552985766,"fmt":"ratio","note":"1.0 moves with SPY; 0.3 moves about a third as much"},{"label":"Correlation with SPY","value":0.6425753796912844,"fmt":"ratio","note":"how closely the daily moves line up (1.0 = always together)"},{"label":"Up-day capture","value":33.2321960430506,"fmt":"pctplain","note":"share of SPY's gains on up days that the strategy kept"},{"label":"Down-day capture","value":28.986824044023003,"fmt":"pctplain","note":"share of SPY's losses on down days it took (lower is better)"}],"start":1789997400000,"end":1795654800000,"sharpe_ci":[-5.806114003826344,3.1909564057385316],"spy_sharpe_ci":[-6.205967928472982,2.8016602600803955]}}},"errors":[]}</script>
+<style>
+#btn-refresh, .signout, #tab-CUSTOM, #custom-row, #scale-row, #scale-note { display: none !important; }
+</style>
+<script>
+(function () {
+  var S = JSON.parse(document.getElementById("snapshot-data").textContent);
+  // The page's clock stops at the moment the snapshot was taken.
+  Date.now = function () { return S.taken_ms; };
+  var realFetch = window.fetch ? window.fetch.bind(window) : null;
+  window.fetch = function (input, opts) {
+    var u = new URL(typeof input === "string" ? input : input.url, location.href);
+    if (u.pathname.indexOf("/api/") !== 0) return realFetch(input, opts);
+    var body, status = 200;
+    if (u.pathname === "/api/bots") body = S.bots;
+    else {
+      var bot = u.searchParams.get("bot") || S.bots.bots[0].id;
+      u.searchParams.delete("bot");
+      var key = u.pathname + (u.searchParams.toString() ? "?" + u.searchParams.toString() : "");
+      body = (S.by_bot[bot] || {})[key];
+      if (body === undefined) { status = 404; body = {error: "Not part of this snapshot."}; }
+    }
+    return Promise.resolve(new Response(JSON.stringify(body),
+      {status: status, headers: {"Content-Type": "application/json"}}));
+  };
+  document.addEventListener("DOMContentLoaded", function () {
+    var b = document.getElementById("banner-demo"), when = new Intl.DateTimeFormat("en-US",
+      {timeZone: "America/New_York", dateStyle: "medium", timeStyle: "short"}).format(new Date(S.taken_ms));
+    if (!b) return;
+    b.className = "banner demo snap";
+    var n = S.bots.bots.length;
+    b.textContent = "Snapshot of " + (n > 1 ? n + " paper-trading accounts" : "a paper-trading account") +
+      " (simulated money), taken " + when +
+      " ET. This is a read-only copy with no live connection.";
+    new MutationObserver(function () { if (b.hidden) b.hidden = false; }).observe(b, {attributes: true});
+    b.hidden = false;
+  });
+})();
+</script>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <div class="brand">
+      <div class="eyebrow" id="sub">SPY · wheel · paper</div>
+      <h1 id="title">SPY Wheel Desk</h1>
+      <div class="tabs botswitch" id="botswitch" role="tablist" aria-label="Which bot to show" hidden></div>
+    </div>
+    <div class="status">
+      <span class="pill" id="pill-bot"><span class="dot"></span><span>Bot</span></span>
+      <span class="pill" id="pill-mkt"><span class="dot"></span><span>Market</span></span>
+      <span class="asof" id="asof">Loading…</span>
+      <button class="ghost" id="btn-refresh" type="button">Refresh</button>
+      <form method="POST" action="/logout" class="signout"><button class="ghost" type="submit">Sign out</button></form>
+    </div>
+  </header>
+
+  <div class="banner demo" id="banner-demo" hidden>Demo data. These are sample numbers, not your account. Run <span class="mono">python dashboard.py</span> without <span class="mono">--demo</span> to see the real account.</div>
+  <div class="banner err" id="banner-err" hidden></div>
+
+  <!-- where we are -->
+  <section class="card wheel-only" aria-labelledby="h-where">
+    <div class="card-head">
+      <h2 id="h-where">Where the wheel is</h2>
+      <span class="loop-note">Cash → Short put → Shares → Covered call → back to cash</span>
+    </div>
+    <div class="track" id="track">
+      <div class="station" data-stage="cash"><span class="s-tag">Now</span><span class="s-name">Cash</span><span class="s-sub">Sells a put when SPY is above its EMA</span></div>
+      <div class="station" data-stage="short_put"><span class="s-tag">Now</span><span class="s-name">Short put</span><span class="s-sub">At expiry: keep the premium, or get shares</span></div>
+      <div class="station" data-stage="shares"><span class="s-tag">Now</span><span class="s-name">Shares</span><span class="s-sub">Writes a call above cost basis</span></div>
+      <div class="station" data-stage="covered_call"><span class="s-tag">Now</span><span class="s-name">Covered call</span><span class="s-sub">At expiry: keep the premium, or sell the shares</span></div>
+    </div>
+    <div class="next-row">
+      <div><span class="label">Bot's next decision </span><span class="val" id="next-label">…</span> <span class="muted" id="next-why"></span></div>
+      <div class="muted" id="next-when"></div>
+    </div>
+    <div class="gate">
+      <div class="next-row"><div><span class="label">Trend gate </span><span class="val" id="gate-label">…</span></div><div class="muted" id="gate-detail"></div></div>
+      <div class="gate-wrap" id="gate-wrap">
+        <div class="gate-bar"><span class="below" id="gate-below"></span><span class="above"></span></div>
+        <div class="gate-mark" id="gate-mark" style="left:50%">SPY</div>
+        <div class="gate-ema" id="gate-ema" style="left:40%">EMA</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- the rotation's equivalent of "where the wheel is" -->
+  <section class="card rot-only" aria-labelledby="h-rot">
+    <div class="card-head">
+      <h2 id="h-rot">Where the rotation is</h2>
+      <span class="loop-note">Fear &amp; Greed level → one fund, 100% invested · switches 10 min before the close</span>
+    </div>
+    <div class="fg-gauge" id="fg-gauge"></div>
+    <div class="rule" id="rule"></div>
+    <div class="next-row">
+      <div><span class="label">Next switch check </span><span class="val" id="rot-next">…</span> <span class="muted" id="rot-next-why"></span></div>
+      <div class="muted" id="rot-next-when"></div>
+    </div>
+    <div class="next-row">
+      <div><span class="label">TQQQ safety switch </span><span class="val" id="rot-safe">…</span></div>
+      <div class="muted" id="rot-safe-detail"></div>
+    </div>
+    <div class="fg-spark" id="fg-spark" aria-label="Fear and Greed over the last year"></div>
+    <p class="foot" id="rot-foot"></p>
+  </section>
+
+  <!-- KPIs -->
+  <section class="kpis" aria-label="Account summary">
+    <div class="card kpi"><span class="k-label">Account value</span><span class="k-val" id="k-eq">…</span><span class="k-sub" id="k-eq-sub"></span></div>
+    <div class="card kpi"><span class="k-label">Since the bot started</span><span class="k-val" id="k-all">…</span><span class="k-sub" id="k-all-sub"></span></div>
+    <div class="card kpi wheel-only"><span class="k-label">Premium collected</span><span class="k-val" id="k-prem">…</span><span class="k-sub" id="k-prem-sub"></span></div>
+    <div class="card kpi wheel-only"><span class="k-label">Open option: premium kept</span><span class="k-val" id="k-kept">…</span><div class="meter" id="k-kept-meter" hidden><i style="width:0%"></i></div><span class="k-sub" id="k-kept-sub"></span></div>
+    <div class="card kpi rot-only"><span class="k-label">Holding now</span><span class="k-val" id="k-hold">…</span><span class="k-sub" id="k-hold-sub"></span></div>
+    <div class="card kpi rot-only"><span class="k-label">Fear &amp; Greed</span><span class="k-val" id="k-fg">…</span><span class="k-sub" id="k-fg-sub"></span></div>
+  </section>
+
+  <!-- performance -->
+  <section class="card" aria-labelledby="h-perf">
+    <div class="card-head">
+      <h2 id="h-perf">Returns</h2>
+      <div class="tabs" role="tablist" aria-label="Time range">
+        <button role="tab" id="tab-1D" data-range="1D" aria-selected="false" aria-label="1 day" type="button">1D</button>
+        <button role="tab" id="tab-1W" data-range="1W" aria-selected="false" aria-label="1 week" type="button">1W</button>
+        <button role="tab" id="tab-1M" data-range="1M" aria-selected="true" aria-label="1 month" type="button">1M</button>
+        <button role="tab" id="tab-1Y" data-range="1Y" aria-selected="false" aria-label="1 year" type="button">1Y</button>
+        <button role="tab" id="tab-ALL" data-range="ALL" aria-selected="false" aria-label="Since the bot started" type="button">All</button>
+        <button role="tab" id="tab-CUSTOM" data-range="CUSTOM" aria-selected="false" aria-label="Custom range" type="button">Custom</button>
+      </div>
+    </div>
+    <form class="custom-row" id="custom-row" hidden>
+      <label for="c-start">From <input type="date" id="c-start" required></label>
+      <label for="c-end">To <input type="date" id="c-end" required></label>
+      <label for="c-tf">Granularity
+        <select id="c-tf">
+          <option value="auto">Auto</option>
+          <option value="5Min">5 minutes</option>
+          <option value="15Min">15 minutes</option>
+          <option value="1H">1 hour</option>
+          <option value="1D">1 day</option>
+        </select>
+      </label>
+      <button class="ghost" type="submit">Show</button>
+      <span class="muted" id="c-note"></span>
+    </form>
+    <form class="scale-row" id="scale-row">
+      <label for="scale-amt">What if the account had started with</label>
+      <span class="money">$<input id="scale-amt" inputmode="numeric" autocomplete="off" placeholder="100,000" aria-label="Starting amount in dollars"></span>
+      <button class="ghost" type="submit">Show</button>
+      <button class="ghost" type="button" id="scale-reset" hidden>Real account</button>
+      <span id="scale-err" class="neg"></span>
+    </form>
+    <div class="scale-note" id="scale-note"></div>
+    <div class="stats" id="perf-stats"></div>
+    <div class="readout idle" id="readout"></div>
+    <div class="chart-wrap" id="chart-wrap"><svg id="chart" role="img" aria-label="Account return compared with SPY"></svg></div>
+    <div class="legend"><span><i class="sw"></i><span id="lg-acct">Your account</span></span><span><i class="sw spy"></i>SPY, same timestamps</span></div>
+    <p class="foot" id="perf-foot"></p>
+  </section>
+
+  <!-- strategy vs buy & hold -->
+  <section class="card" aria-labelledby="h-cmp">
+    <div class="card-head"><h2 id="h-cmp">Strategy vs SPY buy &amp; hold</h2><span class="muted" id="cmp-sub"></span></div>
+    <div class="callout info" id="cmp-rel" hidden></div>
+    <div class="cmp-wrap">
+      <table class="cmp" id="cmp-table">
+        <thead><tr><th scope="col">Since the bot started</th><th scope="col">Strategy</th><th scope="col">SPY buy &amp; hold</th><th scope="col">Difference</th></tr></thead>
+        <tbody><tr><td colspan="4" class="empty">Loading…</td></tr></tbody>
+      </table>
+    </div>
+    <div class="relgrid" id="cmp-relative"></div>
+    <p class="foot" id="cmp-foot"></p>
+  </section>
+
+  <!-- position + greeks -->
+  <div class="grid-2 wheel-only">
+    <section class="card" aria-labelledby="h-pos">
+      <div class="card-head"><h2 id="h-pos">Open position</h2><span class="chip" id="countdown" hidden></span></div>
+      <div id="pos-body"><p class="empty">Loading…</p></div>
+    </section>
+    <section class="card" aria-labelledby="h-greeks">
+      <div class="card-head"><h2 id="h-greeks">Greeks</h2><span class="muted" id="iv"></span></div>
+      <div class="greeks" id="greeks"><p class="empty">Loading…</p></div>
+    </section>
+  </div>
+
+  <!-- scenarios -->
+  <section class="card wheel-only" aria-labelledby="h-scen">
+    <div class="card-head"><h2 id="h-scen">If SPY finishes at… on expiry day</h2><span class="muted" id="scen-sub"></span></div>
+    <div class="scen" id="scen"></div>
+    <p class="foot" id="scen-foot">Change in account value from right now if SPY closes at that price when the option expires.</p>
+  </section>
+
+  <!-- activity + log -->
+  <div class="grid-2b">
+    <section class="card" aria-labelledby="h-act">
+      <div class="card-head"><h2 id="h-act">Trades and assignments</h2><span class="muted">last 45 days</span></div>
+      <ul class="feed" id="feed"><li class="empty">Loading…</li></ul>
+    </section>
+    <section class="card" aria-labelledby="h-log">
+      <div class="card-head"><h2 id="h-log">Bot log</h2><span class="muted" id="log-sub"></span></div>
+      <div class="callout" id="log-warn" hidden></div>
+      <div class="log" id="log"></div>
+    </section>
+  </div>
+
+  <footer>
+    <span>Read-only. This page cannot place, change or cancel orders.</span>
+    <span>Data from Alpaca · refreshes every 30 seconds</span>
+  </footer>
+</div>
+
+<script>
+(() => {
+  const $ = (s) => document.querySelector(s);
+  const ET = "America/New_York";
+  const store = {
+    get(k) { try { return localStorage.getItem("wheeldesk:" + k); } catch (e) { return null; } },
+    set(k, v) { try { localStorage.setItem("wheeldesk:" + k, v); } catch (e) {} },
+  };
+
+  // ── formatting ──────────────────────────────────────────────────────────
+  const usd = (v, d = 0) => v == null || isNaN(v) ? "—" :
+    (v < 0 ? "−$" : "$") + Math.abs(v).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
+  const susd = (v, d = 0) => v == null || isNaN(v) ? "—" : (v > 0 ? "+" : v < 0 ? "−" : "") + "$" + Math.abs(v).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
+  const pct = (v, d = 2) => v == null || isNaN(v) ? "—" : (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(d) + "%";
+  const num = (v, d = 0) => v == null || isNaN(v) ? "—" : (v < 0 ? "−" : "") + Math.abs(v).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
+  const snum = (v, d = 0) => v == null || isNaN(v) ? "—" : (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
+  const cls = (v) => v > 0 ? "pos" : v < 0 ? "neg" : "";
+  const fmtET = (ms, opts) => new Intl.DateTimeFormat("en-US", { timeZone: ET, ...opts }).format(new Date(ms));
+  const dayKey = (ms) => fmtET(ms, { year: "numeric", month: "2-digit", day: "2-digit" });
+  // SVG presentation attributes don't reliably accept var(); move them into style.
+  const fixVars = (html) => html.replace(/<([a-zA-Z]+)([^>]*?)(\/?)>/g, (m, tag, attrs, sl) => {
+    const styles = [];
+    attrs = attrs.replace(/\s(fill|stroke|font-family|stop-color)="(var\([^"]+\))"/g, (mm, k, v) => { styles.push(`${k}:${v}`); return ""; });
+    return styles.length ? `<${tag}${attrs} style="${styles.join(";")}"${sl}>` : m;
+  });
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+  async function getJSON(url) {
+    if (url.startsWith("/api/") && !url.startsWith("/api/bots")) url += (url.includes("?") ? "&" : "?") + "bot=" + encodeURIComponent(bot);
+    const r = await fetch(url, { cache: "no-store" });
+    let j = null;
+    if (r.status === 401) { location.href = "/login"; throw new Error("signed out"); }
+    try { j = await r.json(); } catch (e) { throw new Error("bad response from the dashboard server"); }
+    if (!r.ok || (j && j.error)) throw new Error((j && j.error) || ("HTTP " + r.status));
+    return j;
+  }
+  const errors = {};
+  function setError(key, msg) {
+    if (msg) errors[key] = msg; else delete errors[key];
+    const el = $("#banner-err"), list = Object.values(errors);
+    el.hidden = list.length === 0;
+    el.textContent = list.join("  ·  ");
+  }
+
+  // ── which bot ───────────────────────────────────────────────────────────
+  // One dashboard, two bots on two accounts. Every request carries ?bot=, and
+  // a response that arrives after a switch is dropped (see `still`).
+  let bot = store.get("bot") || "wheel";
+  document.body.dataset.bot = bot;
+  const still = (b) => b === bot;
+
+  // ── state ───────────────────────────────────────────────────────────────
+  let state = null, allStats = null, allNotStarted = false;
+  let range = store.get("range") || "1M";
+  const hist = {};
+  // What-if starting amount (null = the real account). Same trades, sized the way the bot sizes them.
+  let scale = Number(store.get("scale")) || null;
+  const sq = () => scale ? "&scale=" + scale : "";
+
+  function renderState(s) {
+    if (s.kind === "rotation") return renderRot(s);
+    renderPills(s);
+    $("#sub").textContent = `${s.ticker} · ${s.preset || "wheel"} · paper`;
+    $("#title").textContent = document.title = "SPY Wheel Desk";
+    $("#h-act").textContent = "Trades and assignments";
+    renderWhere(s);
+    renderKpis(s);
+    renderPosition(s);
+    renderGreeks(s);
+    renderScenarios(s);
+    renderLog(s.bot);
+  }
+
+  function renderPills(s) {
+    $("#banner-demo").hidden = !s.demo;
+    $("#asof").textContent = "Updated " + fmtET(Date.parse(s.asof), { hour: "numeric", minute: "2-digit", second: "2-digit" });
+
+    // market pill
+    const m = s.market, mk = $("#pill-mkt");
+    mk.querySelector(".dot").className = "dot " + (m.is_open ? "ok" : "");
+    mk.lastElementChild.textContent = m.is_open
+      ? "Market open · closes " + fmtET(Date.parse(m.next_close), { hour: "numeric", minute: "2-digit" })
+      : "Market closed · opens " + fmtET(Date.parse(m.next_open), { weekday: "short", hour: "numeric", minute: "2-digit" });
+
+    // bot pill
+    const b = s.bot, bp = $("#pill-bot");
+    let dot = "", txt = "Bot log not found";
+    if (b.log_found && b.age_min != null) {
+      const age = b.age_min < 1 ? "just now" : b.age_min < 90 ? Math.round(b.age_min) + " min ago" : (b.age_min / 60).toFixed(1) + " h ago";
+      dot = b.alive ? "ok" : "bad";
+      txt = (b.alive ? "Bot running · last check " : "Bot silent · last line ") + age;
+    }
+    bp.querySelector(".dot").className = "dot " + dot;
+    bp.lastElementChild.textContent = txt;
+  }
+
+  // ── rotation view ──────────────────────────────────────────────────────
+  const fmtDay = (iso) => fmtET(Date.parse(iso + "T12:00:00Z"), { weekday: "short", month: "short", day: "numeric" });
+  const FG_EDGES = [0, 25, 45, 55, 75, 100];
+  function renderRot(s) {
+    renderPills(s);
+    $("#sub").textContent = "Fear & Greed rotation · paper";
+    $("#title").textContent = document.title = "F&G Rotation Desk";
+    $("#h-act").textContent = "Trades";
+    const a = s.account;
+    $("#k-eq").textContent = usd(a.equity);
+    $("#k-eq-sub").innerHTML = `<span class="${cls(a.day_change)}">${susd(a.day_change)} (${pct(a.day_change_pct)})</span> today`;
+    const h = s.holdings[0];
+    if (h) {
+      $("#k-hold").textContent = s.holdings.map((x) => x.symbol).join(" + ");
+      $("#k-hold-sub").innerHTML = `${usd(s.holdings.reduce((t, x) => t + x.value, 0))} · ` +
+        `<span class="${cls(h.unrealized)}">${susd(h.unrealized)} (${pct(h.unrealized_pct)})</span> since bought` +
+        (a.cash >= 1 ? ` · ${usd(a.cash)} cash` : "");
+    } else {
+      $("#k-hold").textContent = "Cash";
+      $("#k-hold-sub").textContent = `${usd(a.cash)} · invests at the next switch check`;
+    }
+    const L = s.fg.latest;
+    $("#k-fg").textContent = L ? L.score.toFixed(1) : "—";
+    $("#k-fg-sub").textContent = L ? `${L.label} · ${fmtDay(L.date)}${L.final ? "" : " so far"}` : "No reading recorded yet";
+    renderAllKpi();
+    renderGauge(s);
+    renderRule(s);
+    renderRotNext(s);
+    renderSpark(s);
+    $("#rot-foot").textContent = s.fg.ledger_found
+      ? "Fear & Greed is CNN's index, read by the bot and kept in data/fear_greed.csv. Like the backtest, each day's final value decides what to hold, and the bot switches about ten minutes before the next day's close."
+      : "No Fear & Greed record yet. The bot creates data/fear_greed.csv on its first run (it backfills CNN's history to 2021).";
+    renderLog(s.bot);
+  }
+
+  function renderGauge(s) {
+    const L = s.fg.latest, nx = s.next, pos = (v) => Math.max(0, Math.min(100, v));
+    const bands = FG_EDGES.slice(1).map((e, i) => `<span class="b${i}" style="width:${e - FG_EDGES[i]}%"></span>`).join("");
+    const names = s.rule.map((r, i) => `<span style="left:${(FG_EDGES[i] + FG_EDGES[i + 1]) / 2}%">${esc(r.label)}</span>`).join("");
+    let marks = "";
+    if (L) marks += `<div class="fg-mark" style="left:${pos(L.score)}%">${fmtDay(L.date)} · ${L.score.toFixed(1)}${L.final ? "" : " so far"}</div>`;
+    const sig = nx && nx.score != null && (!L || nx.signal_date !== L.date);
+    if (sig) marks += `<div class="fg-mark sig" style="left:${pos(nx.score)}%">signal ${fmtDay(nx.signal_date)} · ${nx.score.toFixed(1)}</div>`;
+    const g = $("#fg-gauge");
+    g.classList.toggle("has-sig", !!sig);
+    g.innerHTML = `${marks}<div class="fg-bar">${bands}</div><div class="fg-names">${names}</div>`;
+  }
+
+  function renderRule(s) {
+    const nx = s.next, sigLvl = nx && nx.level != null ? nx.level : null;
+    $("#rule").innerHTML = s.rule.map((r) => {
+      const safe = s.safe.find((x) => x.from === r.fund);
+      const here = r.level === sigLvl;
+      const target = here && nx.target && nx.target !== r.fund ? nx.target : null;
+      return `<div class="lv${here ? " here" : ""}"><span class="s-tag">Signal</span>` +
+        `<span class="n">${esc(r.label)}</span>` +
+        `<span class="f">${esc(r.fund)}${target ? ` → ${esc(target)}` : ""}</span>` +
+        `<span class="b">${esc(r.band)}${safe ? ` · ${esc(safe.to)} if SPY &lt; EMA` : ""}</span></div>`;
+    }).join("");
+  }
+
+  function renderRotNext(s) {
+    const nx = s.next, t = s.trend;
+    if (!nx) {
+      $("#rot-next").textContent = "—"; $("#rot-next-why").textContent = ""; $("#rot-next-when").textContent = "";
+    } else {
+      $("#rot-next").textContent = nx.action || "Waiting for a reading";
+      $("#rot-next-why").textContent = nx.score == null
+        ? `· no Fear & Greed value for ${fmtDay(nx.signal_date)} recorded yet`
+        : `· Fear & Greed ${nx.score.toFixed(1)} (${nx.label}) on ${fmtDay(nx.signal_date)}${nx.final ? "" : ` so far (the check uses its final value)`}` +
+          ` → ${nx.fund}${nx.target !== nx.fund ? `, held as ${nx.target} (safety switch)` : ""}`;
+      $("#rot-next-when").textContent = "at " + fmtET(Date.parse(nx.at), { weekday: "short", hour: "numeric", minute: "2-digit" }) + " ET";
+    }
+    if (t.above == null) {
+      $("#rot-safe").textContent = "Unknown"; $("#rot-safe").className = "val";
+      $("#rot-safe-detail").textContent = "SPY's trend couldn't be read; the bot holds QQQ instead of TQQQ until it can.";
+    } else {
+      $("#rot-safe").textContent = t.above ? "Off · TQQQ allowed" : "On · QQQ instead of TQQQ";
+      $("#rot-safe").className = "val " + (t.above ? "pos" : "neg");
+      $("#rot-safe-detail").textContent = `SPY ${usd(t.price, 2)} is ${Math.abs(t.gap_pct).toFixed(2)}% ${t.gap_pct >= 0 ? "above" : "below"} its ${t.span}-day EMA (${usd(t.ema, 2)})`;
+    }
+  }
+
+  function renderSpark(s) {
+    const box = $("#fg-spark"), pts = s.fg.history;
+    if (pts.length < 2) { box.innerHTML = ""; return; }
+    const W = Math.max(320, box.clientWidth), H = W < 560 ? 110 : 130, L = 34, R = 8, T = 6, B = 20, n = pts.length;
+    const x = (i) => L + i / (n - 1) * (W - L - R), y = (v) => T + (100 - v) / 100 * (H - T - B);
+    let g = "";
+    [25, 45, 55, 75].forEach((v) => {
+      g += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)" stroke-dasharray="2 4"/>`;
+    });
+    [0, 50, 100].forEach((v) => {
+      g += `<text x="${L - 6}" y="${y(v) + 4}" text-anchor="end" font-size="10.5" font-family="var(--f-mono)" fill="var(--muted)">${v}</text>`;
+    });
+    let lastM = "";
+    pts.forEach((p, i) => {
+      const m = fmtET(p[0], { month: "short" });
+      if (m !== lastM && i > 0 && x(i) < W - R - 20) g += `<text x="${x(i)}" y="${H - 5}" text-anchor="middle" font-size="10.5" font-family="var(--f-mono)" fill="var(--muted)">${m}</text>`;
+      lastM = m;
+    });
+    const d = pts.map((p, i) => (i ? "L" : "M") + x(i).toFixed(1) + "," + y(p[1]).toFixed(1)).join("");
+    box.innerHTML = fixVars(`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Fear and Greed, last ${n} trading days">${g}
+      <path d="${d}" fill="none" stroke="var(--accent)" stroke-width="1.6" stroke-linejoin="round"/>
+      <circle cx="${x(n - 1)}" cy="${y(pts[n - 1][1])}" r="3.5" fill="var(--accent)" stroke="var(--surface)" stroke-width="2"/></svg>`);
+  }
+
+  function renderWhere(s) {
+    document.querySelectorAll(".station").forEach((el) => {
+      const here = el.dataset.stage === s.stage;
+      el.classList.toggle("here", here);
+      el.setAttribute("aria-current", here ? "step" : "false");
+    });
+    const here = document.querySelector(".station.here .s-sub");
+    const opt = s.options[0];
+    if (here) {
+      if (s.stage === "cash") here.textContent = usd(s.account.cash) + " in cash" + (s.underlying.gate_open === false ? " · waiting for the trend" : "");
+      else if (s.stage === "short_put" && opt) here.textContent = `${Math.abs(opt.qty)} × $${opt.strike} put · ${fmtDate(opt.expiry)}`;
+      else if (s.stage === "shares") here.textContent = `${num(s.stock && s.stock.shares)} shares · no call written yet`;
+      else if (s.stage === "covered_call" && opt) here.textContent = `${num(s.stock && s.stock.shares)} shares · $${opt.strike} call ${fmtDate(opt.expiry)}`;
+    }
+    // restore the default description on stations we are not at
+    const defaults = { cash: "Sells a put when SPY is above its EMA", short_put: "At expiry: keep the premium, or get shares",
+                       shares: "Writes a call above cost basis", covered_call: "At expiry: keep the premium, or sell the shares" };
+    document.querySelectorAll(".station:not(.here)").forEach((el) => { el.querySelector(".s-sub").textContent = defaults[el.dataset.stage]; });
+
+    $("#next-label").textContent = s.next.label || "—";
+    $("#next-why").textContent = s.next.why ? "· " + s.next.why : "";
+    const m = s.market;
+    $("#next-when").textContent = m.is_open ? "Checked every 5 minutes"
+      : "Next check after " + fmtET(Date.parse(m.next_open) + m.entry_cutoff_min * 60000, { weekday: "short", hour: "numeric", minute: "2-digit" }) + " ET";
+
+    const u = s.underlying;
+    if (u.ema) {
+      const open = u.gate_open;
+      $("#gate-label").textContent = open ? "Open" : "Closed";
+      $("#gate-label").className = "val " + (open ? (u.gap_pct < 1.5 ? "" : "pos") : "neg");
+      $("#gate-detail").textContent = `SPY ${usd(u.price, 2)}${u.price_note ? " (" + u.price_note + ")" : ""} is ${Math.abs(u.gap_pct).toFixed(2)}% ${u.gap_pct >= 0 ? "above" : "below"} its ${u.ema_span}-day EMA (${usd(u.ema, 2)})` +
+        (open && u.gap_pct < 1.5 ? " · close to the line" : "") + (open ? "" : " · no new puts; any shares get sold");
+      // scale: -6% .. +10% around the EMA
+      const lo = -6, hi = 10, pos = (x) => Math.max(0, Math.min(100, (x - lo) / (hi - lo) * 100));
+      $("#gate-below").style.width = pos(0) + "%";
+      $("#gate-ema").style.left = pos(0) + "%";
+      $("#gate-ema").textContent = `EMA${u.ema_span} ${usd(u.ema, 2)}`;
+      $("#gate-mark").style.left = pos(u.gap_pct) + "%";
+      $("#gate-mark").textContent = `SPY ${usd(u.price, 2)}`;
+    } else {
+      $("#gate-label").textContent = "Unknown";
+      $("#gate-detail").textContent = "No daily bars came back from Alpaca, so the EMA could not be computed.";
+    }
+  }
+
+  function fmtDate(iso) {
+    const [y, mo, d] = iso.split("-").map(Number);
+    return new Date(Date.UTC(y, mo - 1, d, 12)).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+  }
+
+  function renderKpis(s) {
+    const a = s.account;
+    $("#k-eq").textContent = usd(a.equity);
+    $("#k-eq-sub").innerHTML = `<span class="${cls(a.day_change)}">${susd(a.day_change)} (${pct(a.day_change_pct)})</span> today`;
+    $("#k-prem").textContent = usd(s.premium.net);
+    $("#k-prem-sub").textContent = `${s.premium.trades} option sale${s.premium.trades === 1 ? "" : "s"}` + (s.premium.bought ? ` · ${usd(s.premium.bought)} spent buying back` : "");
+    const opt = s.options[0];
+    if (opt && opt.captured_pct != null) {
+      const kept = Math.max(0, Math.min(100, opt.captured_pct));
+      $("#k-kept").textContent = Math.round(opt.captured_pct) + "%";
+      $("#k-kept-meter").hidden = false;
+      $("#k-kept-meter").firstElementChild.style.width = kept + "%";
+      $("#k-kept-sub").textContent = `${usd(opt.credit_total - opt.close_cost)} of ${usd(opt.credit_total)} · ${usd(opt.close_cost)} left`;
+    } else {
+      $("#k-kept").textContent = "—";
+      $("#k-kept-meter").hidden = true;
+      $("#k-kept-sub").textContent = "No option open";
+    }
+    renderAllKpi();
+  }
+  function renderAllKpi() {
+    if (!allStats && allNotStarted) {
+      $("#k-all").textContent = "Not started";
+      $("#k-all-sub").textContent = "Counts from the first trade";
+      return;
+    }
+    if (!allStats) return;
+    $("#k-all").innerHTML = `<span class="${cls(allStats.ret)}">${pct(allStats.ret)}</span>`;
+    $("#k-all-sub").innerHTML = `${susd(allStats.change)} · SPY ${pct(allStats.spy_ret)} · ` +
+      `<span class="${cls(allStats.vs_spy)}">${allStats.vs_spy >= 0 ? "ahead" : "behind"} by ${Math.abs(allStats.vs_spy || 0).toFixed(2)} pts</span>`;
+  }
+
+  // ── open position ──────────────────────────────────────────────────────
+  function renderPosition(s) {
+    const box = $("#pos-body"), opt = s.options.find((o) => o.qty < 0) || s.options[0], st = s.stock;
+    if (!opt && !st) {
+      box.innerHTML = `<p class="empty">Nothing open. The account is all cash${s.underlying.gate_open === false ? ", and the trend gate is closed, so the bot is waiting for SPY to get back above its EMA." : ". The bot will sell a put at its next check during market hours."}</p>`;
+      $("#countdown").hidden = true;
+      return;
+    }
+    let html = "";
+    if (opt) {
+      const side = opt.qty < 0 ? "Short" : "Long";
+      const chip = opt.itm ? `<span class="chip itm">In the money by ${usd(opt.intrinsic, 2)}</span>` : `<span class="chip otm">Out of the money</span>`;
+      html += `<div style="display:flex;flex-wrap:wrap;gap:8px 12px;align-items:baseline"><span class="contract">${side} ${num(Math.abs(opt.qty))} × SPY ${fmtDate(opt.expiry)} $${opt.strike} ${opt.kind}</span>${chip}</div>`;
+      html += `<div class="ruler">${rulerSVG(s, opt)}</div>`;
+      const cushionTxt = opt.kind === "put"
+        ? (opt.cushion_usd >= 0 ? `${usd(opt.cushion_usd, 2)} above the strike` : `${usd(-opt.cushion_usd, 2)} below the strike`)
+        : (opt.cushion_usd >= 0 ? `${usd(opt.cushion_usd, 2)} below the strike` : `${usd(-opt.cushion_usd, 2)} above the strike`);
+      html += `<dl class="facts">
+        <div><dt>Sold at</dt><dd>${usd(opt.credit, 2)} <small>${usd(opt.credit_total)} total</small></dd></div>
+        <div><dt>Worth now (mid)</dt><dd>${usd(opt.mid, 2)} <small>bid ${usd(opt.bid, 2)} · ask ${usd(opt.ask, 2)}</small></dd></div>
+        <div><dt>SPY vs strike</dt><dd>${pct((s.underlying.price - opt.strike) / opt.strike * 100)} <small>${cushionTxt}</small></dd></div>
+        <div><dt>${opt.kind === "put" ? "Breakeven" : "Effective sale price"}</dt><dd>${usd(opt.breakeven, 2)} <small>${opt.kind === "put" ? "strike minus premium" : "strike plus premium"}</small></dd></div>
+        <div><dt>Chance of finishing in the money</dt><dd>${opt.prob_itm != null ? Math.round(opt.prob_itm * 100) + "%" : "—"} <small>from delta, rough</small></dd></div>
+        <div><dt>Cost to buy it back now</dt><dd>${usd(opt.close_cost)} <small>${usd(opt.credit_total - opt.close_cost)} kept so far</small></dd></div>
+      </dl>`;
+      if (opt.kind === "put" && s.stage === "short_put") {
+        html += `<p class="note">${opt.itm
+          ? `If SPY closes below ${usd(opt.strike, 2)} on ${fmtDate(opt.expiry)}, you'll be assigned ${num(Math.abs(opt.qty) * 100)} shares at ${usd(opt.strike, 2)}, about ${usd(opt.strike * Math.abs(opt.qty) * 100)}.`
+          : `If SPY stays at or above ${usd(opt.strike, 2)} through ${fmtDate(opt.expiry)}, the put expires worthless and you keep the full ${usd(opt.credit_total)}.`}</p>`;
+      }
+    }
+    if (st) {
+      const gap = st.net_basis != null && st.bot_floor != null ? st.net_basis - st.bot_floor : 0;
+      html += `<div class="sub-block"><h2 style="font-size:15px">Shares</h2><dl class="facts">
+        <div><dt>Holding</dt><dd>${num(st.shares)} SPY <small>${usd(st.market_value)}</small></dd></div>
+        <div><dt>Unrealized on the shares</dt><dd class="${cls(st.unrealized)}">${susd(st.unrealized)}</dd></div>
+        <div><dt>Alpaca average cost</dt><dd>${usd(st.avg_cost, 2)} <small>already net of the put premium</small></dd></div>
+        <div><dt>Cost basis after calls</dt><dd>${usd(st.net_basis, 2)} <small>covered calls should stay above this</small></dd></div>
+      </dl>
+      ${Math.abs(gap) > 0.5 ? `<div class="callout">The bot is using ${usd(st.bot_floor, 2)} as its covered-call floor, ${usd(gap, 2)} below the cost basis shown here. It subtracts every option premium from the past year, including the put premium Alpaca already took off the average cost.</div>` : ""}
+      </div>`;
+    }
+    box.innerHTML = html;
+    countdownTarget = opt ? opt.expiry_ts : null;
+    tickCountdown();
+  }
+
+  function rulerSVG(s, opt) {
+    const W = 600, H = 96, L = 14, R = 14, axisY = 46;
+    const S = s.underlying.price;
+    const marks = [S, opt.strike, opt.breakeven];
+    if (s.stock && s.stock.net_basis) marks.push(s.stock.net_basis);
+    let lo = Math.min(...marks), hi = Math.max(...marks);
+    const pad = Math.max((hi - lo) * 0.35, S * 0.006);
+    lo -= pad; hi += pad;
+    const x = (v) => L + (v - lo) / (hi - lo) * (W - L - R);
+    const xs = x(opt.strike);
+    const itmZone = opt.kind === "put" ? `<rect x="${L}" y="${axisY - 9}" width="${Math.max(0, xs - L)}" height="18" fill="var(--exit-soft)"/>`
+                                      : `<rect x="${xs}" y="${axisY - 9}" width="${Math.max(0, W - R - xs)}" height="18" fill="var(--exit-soft)"/>`;
+    const below = [{ v: opt.strike, t: `Strike ${usd(opt.strike, 2)}`, solid: true },
+                   { v: opt.breakeven, t: `${opt.kind === "put" ? "Breakeven" : "Sale price"} ${usd(opt.breakeven, 2)}`, solid: false }];
+    if (s.stock && s.stock.net_basis) below.push({ v: s.stock.net_basis, t: `Basis ${usd(s.stock.net_basis, 2)}`, solid: false });
+    below.sort((a, b) => a.v - b.v);
+    let lastX = -1e9, row = 0, labels = "";
+    below.forEach((m) => {
+      const px = x(m.v);
+      row = (px - lastX < 120) ? (row + 1) % 2 : 0;
+      lastX = px;
+      const ty = axisY + 30 + row * 16;
+      const anchor = px < 70 ? "start" : px > W - 70 ? "end" : "middle";
+      labels += `<line x1="${px}" x2="${px}" y1="${axisY - 12}" y2="${ty - 11}" stroke="var(--muted)" stroke-width="1" ${m.solid ? "" : 'stroke-dasharray="3 3"'}/>`;
+      labels += `<text x="${px}" y="${ty}" text-anchor="${anchor}" font-size="12" font-family="var(--f-mono)" fill="var(--muted)">${m.t}</text>`;
+    });
+    const px = x(S), anchor = px < 70 ? "start" : px > W - 70 ? "end" : "middle";
+    return fixVars(`<svg viewBox="0 0 ${W} ${H + 14}" role="img" aria-label="SPY at ${usd(S, 2)} relative to the strike ${usd(opt.strike, 2)} and breakeven ${usd(opt.breakeven, 2)}">
+      <rect x="${L}" y="${axisY - 9}" width="${W - L - R}" height="18" rx="4" fill="var(--credit-soft)"/>
+      ${itmZone}
+      <text x="${opt.kind === "put" ? L + 6 : W - R - 6}" y="${axisY + 4}" text-anchor="${opt.kind === "put" ? "start" : "end"}" font-size="11" font-family="var(--f-mono)" fill="var(--exit)">in the money</text>
+      ${labels}
+      <polygon points="${px - 6},${axisY - 22} ${px + 6},${axisY - 22} ${px},${axisY - 12}" fill="var(--fg)"/>
+      <line x1="${px}" x2="${px}" y1="${axisY - 12}" y2="${axisY + 9}" stroke="var(--fg)" stroke-width="2"/>
+      <text x="${px}" y="${axisY - 28}" text-anchor="${anchor}" font-size="12.5" font-weight="500" font-family="var(--f-mono)" fill="var(--fg)">SPY ${usd(S, 2)}</text>
+    </svg>`);
+  }
+
+  let countdownTarget = null;
+  function tickCountdown() {
+    const el = $("#countdown");
+    if (!countdownTarget) { el.hidden = true; return; }
+    const ms = countdownTarget - Date.now();
+    el.hidden = false;
+    if (ms <= 0) { el.textContent = "Expired · settling overnight"; return; }
+    const d = Math.floor(ms / 864e5), h = Math.floor(ms % 864e5 / 36e5), m = Math.floor(ms % 36e5 / 6e4);
+    el.textContent = "Expires in " + (d ? d + "d " : "") + h + "h " + String(m).padStart(2, "0") + "m";
+  }
+
+  // ── greeks ─────────────────────────────────────────────────────────────
+  function renderGreeks(s) {
+    const box = $("#greeks"), opt = s.options[0], tot = s.greeks_total;
+    $("#iv").textContent = opt && opt.iv != null ? "Implied vol " + (opt.iv * 100).toFixed(1) + "%" + (s.greeks_note === "estimated" ? " (est.)" : "") : "";
+    if (!tot) {
+      box.innerHTML = s.greeks_note === "unavailable"
+        ? `<p class="empty">Greeks are unavailable right now. Alpaca isn't publishing them and the option has no usable price to estimate them from. They come back once the market opens.</p>`
+        : `<p class="empty">No position open. Greeks show up once the bot sells an option.</p>`;
+      return;
+    }
+    const per = opt && opt.greeks ? opt.greeks.per_contract : null;
+    const sh = s.stock ? s.stock.shares : 0;
+    const rows = [
+      { n: "Delta", sym: "Δ", v: snum(tot.delta), u: "shares",
+        e: `Moves like owning ${num(Math.abs(tot.delta))} SPY shares${sh ? ` (${num(sh)} real shares plus the option)` : ""}. A $1 move in SPY is about ${susd(tot.delta)}.`,
+        p: per ? `per contract ${per.delta != null ? per.delta.toFixed(3) : "—"}` : "" },
+      { n: "Theta", sym: "Θ", v: susd(tot.theta), u: "per day",
+        e: tot.theta >= 0 ? "Time decay working for you: roughly what the position earns each day if SPY sits still." : "Time decay working against you.",
+        p: per ? `per contract ${per.theta != null ? per.theta.toFixed(3) : "—"} $/share/day` : "" },
+      { n: "Vega", sym: "ν", v: susd(tot.vega), u: "per vol point",
+        e: tot.vega <= 0 ? "If implied volatility jumps one point, the position loses about this much. Selloffs hit twice: price and volatility." : "Gains if implied volatility rises.",
+        p: per ? `per contract ${per.vega != null ? per.vega.toFixed(3) : "—"}` : "" },
+      { n: "Gamma", sym: "Γ", v: snum(tot.gamma, 1), u: "shares per $1",
+        e: "How fast delta changes. Large and negative near expiry: a short option's exposure swings quickly when SPY moves.",
+        p: per ? `per contract ${per.gamma != null ? per.gamma.toFixed(4) : "—"}` : "" },
+    ];
+    const est = s.greeks_note === "estimated"
+      ? `<p class="note" style="margin:0 0 4px">Estimated from the option's last price, because Alpaca isn't publishing greeks right now (usually outside market hours or on expiry day).</p>` : "";
+    box.innerHTML = est + rows.map((r) => `<div class="g-row">
+      <div class="g-name">${r.n}<small>${r.sym}</small></div>
+      <div class="g-val">${r.v}<span class="u">${r.u}</span></div>
+      <div class="g-exp">${r.e}</div>
+      ${r.p ? `<div class="g-per">${r.p}</div>` : ""}
+    </div>`).join("");
+  }
+
+  // ── scenarios ──────────────────────────────────────────────────────────
+  function renderScenarios(s) {
+    const box = $("#scen"), rows = s.scenarios || [];
+    const opt = s.options[0];
+    $("#scen-sub").textContent = opt ? `expiry ${fmtDate(opt.expiry)}` : "";
+    const u = s.underlying, base = "Change in account value from right now if SPY closes at that price when the option expires.";
+    $("#scen-foot").textContent = s.stock && u.ema
+      ? `${base} Assumes the shares are held throughout. In practice, if SPY falls below its ${u.ema_span}-day EMA ` +
+        `(${usd(u.ema, 2)}, ${pct((u.ema / u.price - 1) * 100, 1)} from here), the bot sells the shares, so losses below that level would likely be smaller than shown.`
+      : `${base} The bot holds a short put to expiry whatever the trend does, so this is what it would actually experience.`;
+    if (!rows.length || (!opt && !s.stock)) { box.innerHTML = `<p class="empty">Nothing open, so SPY's move would not change the account.</p>`; return; }
+    const max = Math.max(...rows.map((r) => Math.abs(r.change)), 1);
+    box.innerHTML = rows.map((r) => {
+      const w = Math.abs(r.change) / max * 50;
+      const left = r.change >= 0 ? 50 : 50 - w;
+      const col = r.change >= 0 ? "var(--credit)" : "var(--exit)";
+      return `<div class="sc-row ${r.move === 0 ? "now" : ""}">
+        <span class="m">${r.move > 0 ? "+" : r.move < 0 ? "−" : ""}${Math.abs(r.move)}%</span>
+        <span class="p">${usd(r.price, 2)}</span>
+        <span class="sc-bar"><i style="left:${left}%;width:${Math.max(w, 0.4)}%;background:${col}"></i></span>
+        <span class="v ${cls(r.change)}">${susd(r.change)}</span>
+      </div>`;
+    }).join("");
+  }
+
+  // ── log ────────────────────────────────────────────────────────────────
+  function renderLog(b) {
+    const box = $("#log");
+    $("#log-sub").textContent = b.log_found ? `${b.errors_24h} error${b.errors_24h === 1 ? "" : "s"} · ${b.starts_24h} start${b.starts_24h === 1 ? "" : "s"} in 24 h` : "";
+    const warn = $("#log-warn");
+    const msgs = [];
+    if (b.log_found && b.alive === false) msgs.push(`No log line for ${b.age_min > 90 ? (b.age_min / 60).toFixed(1) + " hours" : Math.round(b.age_min) + " minutes"}. The bot may be stopped, or this PC slept. Check the ${b.task || "WheelBot"} task.`);
+    if (b.starts_24h >= 2) msgs.push("The bot started more than once in the last 24 hours. Make sure only one copy is running.");
+    warn.hidden = msgs.length === 0;
+    warn.textContent = msgs.join(" ");
+    if (!b.log_found) { box.innerHTML = `<div class="muted">${esc(b.log_name || "wheel_live.log")} was not found next to dashboard.py${b.task === "RotationBot" ? ". It appears once the RotationBot task has run." : "."}</div>`; return; }
+    const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 30;
+    box.innerHTML = b.lines.map((l) => `<div class="${l.level}"><span class="t">${esc(l.time)}</span>${esc(l.text)}</div>`).join("");
+    if (atBottom || !box.dataset.init) { box.scrollTop = box.scrollHeight; box.dataset.init = "1"; }
+  }
+
+  // ── activity ───────────────────────────────────────────────────────────
+  function renderActivity(a) {
+    const ul = $("#feed");
+    if (!a.items.length) { ul.innerHTML = `<li class="empty">No trades in the last 45 days.</li>`; return; }
+    ul.innerHTML = a.items.map((it) => {
+      const badge = it.kind === "activity" ? `<span class="badge asn">${esc(it.status === "opasn" ? "assignment" : it.status === "opexp" ? "expiry" : it.status)}</span>`
+        : it.status !== "filled" ? `<span class="badge dim">${esc(it.status.replace("_", " "))}</span>` : "";
+      const amt = it.cash != null ? `<span class="a ${cls(it.cash)}">${susd(it.cash)}</span>` : it.price ? `<span class="a muted">@ ${usd(it.price, 2)}</span>` : `<span class="a"></span>`;
+      return `<li><span class="d">${it.t ? fmtET(it.t, { month: "short", day: "numeric" }) + " · " + fmtET(it.t, { hour: "numeric", minute: "2-digit", hour12: false }) : ""}</span><span>${esc(it.what)}${badge}</span>${amt}</li>`;
+    }).join("");
+  }
+
+  // ── strategy vs buy & hold ─────────────────────────────────────────────
+  const fmtMetric = (v, f) => v == null || isNaN(v) ? "—"
+    : f === "pct" ? pct(v) : f === "pctplain" ? Math.round(v) + "%"
+    : f === "usd" ? susd(v) : (v < 0 ? "−" : "") + Math.abs(v).toFixed(2);
+  const fmtDiff = (d, f) => d == null || isNaN(d) ? "—"
+    : (f === "pct" || f === "pctplain") ? (d > 0 ? "+" : d < 0 ? "−" : "") + Math.abs(d).toFixed(f === "pct" ? 2 : 0) + " pts"
+    : f === "usd" ? susd(d) : (d > 0 ? "+" : d < 0 ? "−" : "") + Math.abs(d).toFixed(2);
+
+  function renderCompare(c) {
+    const body = $("#cmp-table tbody");
+    if (!c.metrics) {
+      body.innerHTML = `<tr><td colspan="4" class="empty">${c.not_started ? "Starts once the rotation has made its first trade." : "Needs at least two full trading days since the bot started."}</td></tr>`;
+      $("#cmp-sub").textContent = "";
+      $("#cmp-relative").innerHTML = ""; $("#cmp-rel").hidden = true; return;
+    }
+    $("#cmp-sub").textContent = `${fmtET(c.start, { month: "short", day: "numeric" })} – ${fmtET(c.end, { month: "short", day: "numeric" })} · ${c.n} trading day${c.n === 1 ? "" : "s"}` +
+      (scale ? ` · as a ${usd(scale)} account` : "");
+    body.innerHTML = c.metrics.map((m) => {
+      const d = (m.strat != null && m.spy != null) ? m.strat - m.spy : null;
+      const good = m.better && d != null && d !== 0 ? ((m.better === "higher") === (d > 0)) : null;
+      const winS = good === true, winB = good === false;
+      return `<tr>
+        <td>${m.label}${m.note ? `<small>${m.note}</small>` : ""}</td>
+        <td class="${winS ? "win" : ""}">${fmtMetric(m.strat, m.fmt)}</td>
+        <td class="${winB ? "win" : ""}">${fmtMetric(m.spy, m.fmt)}</td>
+        <td class="edge ${good === true ? "good" : good === false ? "bad" : ""}">${m.better ? fmtDiff(d, m.fmt) : ""}</td>
+      </tr>`;
+    }).join("");
+    $("#cmp-relative").innerHTML = c.relative.map((r) => `<div class="rel">
+      <span class="l">${r.label}</span><span class="v">${fmtMetric(r.value, r.fmt)}</span><span class="n">${r.note}</span></div>`).join("");
+
+    // How much to trust any of this.
+    const rel = $("#cmp-rel");
+    if (c.sharpe_ci && c.n < 250) {
+      const [lo, hi] = c.sharpe_ci;
+      rel.hidden = false;
+      rel.innerHTML = `<strong>${c.n} trading days is a small sample.</strong> The strategy's true Sharpe could plausibly be anywhere from ` +
+        `${fmtMetric(lo, "ratio")} to ${fmtMetric(hi, "ratio")} (95% range)` +
+        (c.spy_sharpe_ci ? `, and SPY's from ${fmtMetric(c.spy_sharpe_ci[0], "ratio")} to ${fmtMetric(c.spy_sharpe_ci[1], "ratio")}` : "") +
+        `. Treat the ratios as noise for now; volatility, beta and drawdown settle much sooner. ` +
+        `Annualized figures stretch ${c.n} days over a year and will swing a lot.`;
+    } else rel.hidden = true;
+    $("#cmp-foot").textContent = `From the market open on the bot's first trading day, using daily closes; today's unfinished session is left out while the market is open. ` +
+      `SPY buy & hold puts the same starting value into SPY at that open. Sharpe and Sortino use a ${(c.rf * 100).toFixed(1)}% risk-free rate. A dot marks the better figure.`;
+  }
+  async function loadCompare() {
+    const b = bot;
+    try { const c = await getJSON("/api/compare" + (scale ? "?scale=" + scale : "")); if (!still(b)) return; renderCompare(c); setError("cmp", null); }
+    catch (e) { if (still(b)) setError("cmp", "Couldn't compute the comparison: " + e.message); }
+  }
+
+  // ── performance chart ──────────────────────────────────────────────────
+  function renderPerf(h) {
+    const st = h.stats, box = $("#perf-stats");
+    if (!st) {
+      box.innerHTML = `<p class="empty">${h.not_started ? "The rotation hasn't made its first trade yet. Returns and the SPY comparison start at that trade (about 10 minutes before the close on its first trading day), not when the account was opened." : "Not enough history for this range yet."}</p>`;
+      $("#chart").innerHTML = ""; $("#perf-foot").textContent = ""; $("#readout").textContent = ""; return;
+    }
+    box.innerHTML = [
+      ["Return", `<span class="${cls(st.ret)}">${pct(st.ret)}</span>`],
+      ["Profit / loss", `<span class="${cls(st.change)}">${susd(st.change)}</span>`],
+      ["Worst drop", `${pct(st.max_dd)}`],
+      ["SPY, same window", pct(st.spy_ret)],
+      ["Versus SPY", `<span class="${cls(st.vs_spy)}">${st.vs_spy == null ? "—" : (st.vs_spy >= 0 ? "+" : "−") + Math.abs(st.vs_spy).toFixed(2) + " pts"}</span>`],
+    ].map(([l, v]) => `<div class="stat"><span class="l">${l}</span><span class="v">${v}</span></div>`).join("");
+    // Only note where SPY's after-hours price came from, when one is shown.
+    const lastPt = h.points[h.points.length - 1] || {};
+    const foot = $("#perf-foot");
+    foot.textContent = lastPt.ext && h.ext_source ? `SPY after-hours price: ${h.ext_source}.` : "";
+    foot.hidden = !foot.textContent;
+    drawChart(h.points, h.intraday, h.range);
+    renderScaleNote(h);
+  }
+
+  function renderScaleNote(h) {
+    const el = $("#scale-note"), sc = h && h.scale;
+    $("#lg-acct").textContent = scale && sc ? `${usd(sc.capital)} account` : "Your account";
+    if (!scale || !sc) { el.textContent = ""; return; }
+    const list = (a) => a.length > 1 ? `${a[0]}–${a[a.length - 1]}` : String(a[0]);
+    if (!sc.contracts.length && !(sc.too_small || []).length) {
+      el.textContent = `Showing a ${usd(sc.capital)} account: the same trades at the same prices, scaled in proportion. The rotation buys fractional shares, so nothing is left idle.`;
+      return;
+    }
+    const small = sc.too_small && sc.too_small[0];
+    el.textContent = small
+      ? `At ${usd(sc.capital)} the bot couldn't afford even one contract (a $${small.strike} put needs ${usd(small.need)} of cash), so it would have sat in cash.`
+      : `Showing a ${usd(sc.capital)} account: the same trades at the same prices, ${list(sc.contracts)} contract${sc.contracts.join() === "1" ? "" : "s"} per trade instead of ${list(sc.real)}. ` +
+        `Contracts are sized the way the bot sizes them (cash ÷ strike × 100, rounded down), so leftover cash sits idle.`;
+  }
+
+  function setScale(v) {
+    scale = v;
+    try { v ? store.set("scale", String(v)) : localStorage.removeItem("wheeldesk:scale"); } catch (e) {}
+    $("#scale-reset").hidden = !v;
+    $("#scale-amt").value = v ? v.toLocaleString("en-US") : "";
+    Object.keys(hist).forEach((k) => delete hist[k]);
+    loadHistory(range, true); if (range !== "ALL") loadHistory("ALL", true);
+    loadCompare();
+  }
+  $("#scale-row").addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    const raw = $("#scale-amt").value.replace(/[$,\s]/g, "").toLowerCase();
+    let v = parseFloat(raw);
+    if (/k$/.test(raw)) v *= 1e3; else if (/m$/.test(raw)) v *= 1e6;
+    if (!raw) { $("#scale-err").textContent = ""; return setScale(null); }
+    if (!isFinite(v) || v < 1000 || v > 1e9) { $("#scale-err").textContent = "Enter an amount between $1,000 and $1,000,000,000."; return; }
+    $("#scale-err").textContent = "";
+    setScale(Math.round(v));
+  });
+  $("#scale-reset").addEventListener("click", () => { $("#scale-err").textContent = ""; setScale(null); });
+  $("#scale-reset").hidden = !scale;
+  if (scale) $("#scale-amt").value = scale.toLocaleString("en-US");
+
+  function niceTicks(lo, hi, n = 5) {
+    const span = hi - lo || 1, raw = span / n, mag = Math.pow(10, Math.floor(Math.log10(raw)));
+    const step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => span / s <= n) || 10 * mag;
+    const out = [];
+    for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) out.push(+v.toFixed(6));
+    return { ticks: out, step };
+  }
+
+  let chartPts = [];
+  function drawChart(points, intraday, rng) {
+    const svg = $("#chart"), wrap = $("#chart-wrap");
+    chartPts = points;
+    const W = Math.max(320, wrap.clientWidth), H = W < 560 ? 220 : 290;
+    const L = 52, R = 70, T = 14, B = 30;
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+    const n = points.length;
+    if (n < 2) { svg.innerHTML = ""; return; }
+    const vals = [0];
+    points.forEach((p) => { vals.push(p.ret); if (p.spy != null) vals.push(p.spy); });
+    let lo = Math.min(...vals), hi = Math.max(...vals);
+    const padv = (hi - lo) * 0.12 || 0.5; lo -= padv; hi += padv;
+    const { ticks, step } = niceTicks(lo, hi, 5);
+    lo = Math.min(lo, ticks[0]); hi = Math.max(hi, ticks[ticks.length - 1]);
+    const x = (i) => L + i / (n - 1) * (W - L - R);
+    const y = (v) => T + (hi - v) / (hi - lo) * (H - T - B);
+    let dec = 0;   // as many decimals as the tick step needs (0.25 -> 2)
+    while (dec < 4 && Math.abs(step * 10 ** dec - Math.round(step * 10 ** dec)) > 1e-9) dec++;
+
+    let g = "";
+    ticks.forEach((t) => {
+      g += `<line x1="${L}" x2="${W - R}" y1="${y(t)}" y2="${y(t)}" stroke="var(--line)" stroke-width="${t === 0 ? 1.4 : 1}" ${t === 0 ? "" : 'stroke-dasharray="2 4"'}/>`;
+      g += `<text x="${L - 8}" y="${y(t) + 4}" text-anchor="end" font-size="11" font-family="var(--f-mono)" fill="var(--muted)">${t > 0 ? "+" : t < 0 ? "−" : ""}${Math.abs(t).toFixed(dec)}%</text>`;
+    });
+    // x labels: hours for one day, one per day for intraday, thinned dates otherwise
+    const singleDay = intraday && dayKey(points[0].t) === dayKey(points[n - 1].t);
+    let lastX = -1e9, lastDay = null;
+    const hourKey = (ms) => fmtET(ms, { hour: "numeric", hour12: false });
+    points.forEach((p, i) => {
+      if (singleDay) {
+        const hk = hourKey(p.t);
+        if (p.label || hk === lastDay) { lastDay = hk; return; }
+        lastDay = hk;
+        const px = x(i);
+        if (px - lastX < 48 || px > W - R - 10) return;
+        lastX = px;
+        g += `<text x="${px}" y="${H - 10}" text-anchor="middle" font-size="11" font-family="var(--f-mono)" fill="var(--muted)">${fmtET(p.t, { hour: "numeric", minute: "2-digit" }).replace(":00", "")}</text>`;
+        return;
+      }
+      const dk = dayKey(p.t);
+      if (dk === lastDay) return;
+      lastDay = dk;
+      const px = x(i);
+      if (px - lastX < 64 || px > W - R - 10) return;
+      lastX = px;
+      if (intraday && i > 0) g += `<line x1="${px}" x2="${px}" y1="${T}" y2="${H - B}" stroke="var(--line)" stroke-width="1" opacity=".6"/>`;
+      g += `<text x="${px + (intraday ? 4 : 0)}" y="${H - 10}" text-anchor="${intraday ? "start" : "middle"}" font-size="11" font-family="var(--f-mono)" fill="var(--muted)">${fmtET(p.t, intraday ? { weekday: "short", day: "numeric" } : { month: "short", day: "numeric" })}</text>`;
+    });
+
+    const path = (key) => {
+      let d = "", pen = false;
+      points.forEach((p, i) => {
+        const v = p[key];
+        if (v == null) { pen = false; return; }
+        d += (pen ? "L" : "M") + x(i).toFixed(1) + "," + y(v).toFixed(1);
+        pen = true;
+      });
+      return d;
+    };
+    const dW = path("ret"), dS = path("spy");
+    const area = dW + `L${x(n - 1).toFixed(1)},${y(0).toFixed(1)}L${x(0).toFixed(1)},${y(0).toFixed(1)}Z`;
+    const last = points[n - 1];
+    const lastSpyIdx = (() => { for (let i = n - 1; i >= 0; i--) if (points[i].spy != null) return i; return -1; })();
+    let ly1 = y(last.ret), ly2 = lastSpyIdx >= 0 ? y(points[lastSpyIdx].spy) : null;
+    if (ly2 != null && Math.abs(ly1 - ly2) < 15) { if (ly1 < ly2) { ly1 -= 8; ly2 += 8; } else { ly1 += 8; ly2 -= 8; } }
+
+    svg.innerHTML = fixVars(`
+      <defs><linearGradient id="fillg" x1="0" x2="0" y1="0" y2="1">
+        <stop offset="0" stop-color="var(--accent)" stop-opacity="${last.ret >= 0 ? 0.18 : 0.02}"/>
+        <stop offset="1" stop-color="var(--accent)" stop-opacity="${last.ret >= 0 ? 0.02 : 0.18}"/></linearGradient></defs>
+      ${g}
+      <path d="${area}" fill="url(#fillg)" stroke="none"/>
+      <path d="${dS}" fill="none" stroke="var(--muted)" stroke-width="1.5" stroke-dasharray="5 4"/>
+      <path d="${dW}" fill="none" stroke="var(--accent)" stroke-width="2.2" stroke-linejoin="round"/>
+      <circle cx="${x(n - 1)}" cy="${y(last.ret)}" r="4" fill="var(--accent)" stroke="var(--surface)" stroke-width="2"/>
+      <text x="${x(n - 1) + 8}" y="${ly1 + 4}" font-size="12" font-weight="500" font-family="var(--f-mono)" fill="var(--accent)">${pct(last.ret)}</text>
+      ${lastSpyIdx >= 0 ? `<text x="${x(n - 1) + 8}" y="${ly2 + 4}" font-size="11.5" font-family="var(--f-mono)" fill="var(--muted)">SPY ${pct(points[lastSpyIdx].spy)}</text>` : ""}
+      <rect id="sel" y="${T}" height="${H - T - B}" fill="var(--accent)" opacity=".14"/>
+      <g id="hover" style="display:none">
+        <line id="hv-line0" y1="${T}" y2="${H - B}" stroke="var(--faint)" stroke-width="1"/>
+        <circle id="hv-a0" r="4" fill="var(--accent)" stroke="var(--surface)" stroke-width="2"/>
+        <circle id="hv-s0" r="3.5" fill="var(--muted)" stroke="var(--surface)" stroke-width="2"/>
+        <line id="hv-line" y1="${T}" y2="${H - B}" stroke="var(--faint)" stroke-width="1"/>
+        <circle id="hv-a" r="4" fill="var(--accent)" stroke="var(--surface)" stroke-width="2"/>
+        <circle id="hv-s" r="3.5" fill="var(--muted)" stroke="var(--surface)" stroke-width="2"/>
+      </g>
+      <rect id="hit" x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}" fill="transparent"/>`);
+
+    const hit = svg.querySelector("#hit"), hov = svg.querySelector("#hover"), out = $("#readout");
+    const q = (id) => svg.querySelector(id);
+    const sel = q("#sel"), line0 = q("#hv-line0"), dot0 = q("#hv-a0"), sdot0 = q("#hv-s0");
+    sel.style.display = "none";   // set here: fixVars already owns the style attribute
+    const when = (p) => fmtET(p.t, intraday ? { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" } : { weekday: "short", month: "short", day: "numeric" });
+    const idxAt = (ev) => {
+      const r = svg.getBoundingClientRect(), sx = (ev.clientX - r.left) * W / r.width;
+      return Math.max(0, Math.min(n - 1, Math.round((sx - L) / (W - L - R) * (n - 1))));
+    };
+    function readout(head, items) {
+      out.classList.remove("idle");
+      out.innerHTML = `<span class="when">${head}</span>` + items.map(([l, v, c]) =>
+        `<span class="it"><span class="l">${l}</span><span class="v ${c || ""}">${v}</span></span>`).join("");
+    }
+    function idle() {
+      out.classList.add("idle");
+      out.textContent = "Point at the chart for details, or drag across it to measure any stretch.";
+    }
+    idle();
+    const cursor = (i) => {   // the moving end: line plus account and SPY dots
+      const p = points[i], px = x(i);
+      hov.style.display = "";
+      q("#hv-line").setAttribute("x1", px); q("#hv-line").setAttribute("x2", px);
+      const a = q("#hv-a"); a.setAttribute("cx", px); a.setAttribute("cy", y(p.ret));
+      const sdot = q("#hv-s");
+      if (p.spy != null) { sdot.style.display = ""; sdot.setAttribute("cx", px); sdot.setAttribute("cy", y(p.spy)); } else sdot.style.display = "none";
+    };
+    const show = (i) => {
+      const p = points[i];
+      cursor(i);
+      sel.style.display = line0.style.display = dot0.style.display = sdot0.style.display = "none";
+      readout(`${p.label ? p.label + " · " : ""}${when(p)}`, [
+        ["Account", usd(p.equity)], ["Return", pct(p.ret), cls(p.ret)], ["SPY", pct(p.spy)]]);
+    };
+    // Return between two points, compounded from the chart's own baseline:
+    // (1 + end) / (1 + start) - 1, so it matches the account's dollar change.
+    const between = (a, b) => (a == null || b == null) ? null : ((1 + b / 100) / (1 + a / 100) - 1) * 100;
+    const showRange = (a, b) => {
+      const i = Math.min(a, b), j = Math.max(a, b), p0 = points[i], p1 = points[j];
+      cursor(b);
+      line0.style.display = dot0.style.display = sel.style.display = "";
+      line0.setAttribute("x1", x(a)); line0.setAttribute("x2", x(a));
+      dot0.setAttribute("cx", x(a)); dot0.setAttribute("cy", y(points[a].ret));
+      if (points[a].spy != null) { sdot0.style.display = ""; sdot0.setAttribute("cx", x(a)); sdot0.setAttribute("cy", y(points[a].spy)); }
+      else sdot0.style.display = "none";
+      sel.setAttribute("x", x(i)); sel.setAttribute("width", x(j) - x(i));
+      const acct = between(p0.ret, p1.ret), spy = between(p0.spy, p1.spy);
+      const vs = acct != null && spy != null ? acct - spy : null;
+      readout(`${when(p0)} → ${when(p1)}`, [
+        ["Account", pct(acct), cls(acct)], ["Profit / loss", susd(p1.equity - p0.equity), cls(p1.equity - p0.equity)],
+        ["SPY", pct(spy), cls(spy)], ["Versus SPY", vs == null ? "—" : (vs >= 0 ? "+" : "−") + Math.abs(vs).toFixed(2) + " pts", cls(vs)]]);
+    };
+    const hide = () => { hov.style.display = "none"; sel.style.display = "none"; idle(); };
+
+    let anchor = null;
+    hit.addEventListener("pointerdown", (ev) => {
+      anchor = idxAt(ev);
+      try { hit.setPointerCapture(ev.pointerId); } catch (e) {}
+      show(anchor);
+    });
+    hit.addEventListener("pointermove", (ev) => {
+      const i = idxAt(ev);
+      if (anchor != null && i !== anchor) showRange(anchor, i); else show(i);
+    });
+    const release = (ev) => {
+      if (anchor == null) return;
+      anchor = null;
+      if (ev.pointerType === "mouse" && ev.type === "pointerup") show(idxAt(ev)); else hide();
+    };
+    hit.addEventListener("pointerup", release);
+    hit.addEventListener("pointercancel", release);
+    hit.addEventListener("pointerleave", () => { if (anchor == null) hide(); });
+  }
+
+  // ── loading ────────────────────────────────────────────────────────────
+  async function loadState() {
+    const b = bot;
+    try { const s = await getJSON("/api/state"); if (!still(b)) return; state = s; renderState(state); setError("state", null); }
+    catch (e) { if (still(b)) setError("state", "Couldn't read the account from Alpaca: " + e.message); }
+  }
+  // ── custom range ──
+  const todayET = () => fmtET(Date.now(), { year: "numeric", month: "2-digit", day: "2-digit" })
+    .replace(/(\d+)\/(\d+)\/(\d+)/, "$3-$1-$2");
+  const spanDays = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
+  const autoTf = (days) => days <= 1 ? "5Min" : days <= 7 ? "15Min" : days <= 30 ? "1H" : "1D";
+  function customParams() {
+    const a = $("#c-start").value, b = $("#c-end").value;
+    let tf = $("#c-tf").value;
+    if (tf === "auto") tf = autoTf(spanDays(a, b));
+    return { a, b, tf };
+  }
+  function syncCustomForm() {
+    const a = $("#c-start").value, b = $("#c-end").value, days = a && b ? spanDays(a, b) : 0;
+    const tooLong = days > 366, pieces = $("#c-tf").value !== "1D" && $("#c-tf").value !== "auto" && days > 30;
+    ["5Min", "15Min", "1H"].forEach((v) => { $(`#c-tf option[value="${v}"]`).disabled = tooLong; });
+    if (tooLong && !["auto", "1D"].includes($("#c-tf").value)) $("#c-tf").value = "auto";
+    $("#c-note").textContent = tooLong ? "Intraday granularity goes up to a year; longer ranges are daily."
+      : pieces ? "Over 30 days, Alpaca sends intraday history in pieces, so this takes a few seconds." : "";
+    store.set("custom", JSON.stringify({ a, b, tf: $("#c-tf").value }));
+  }
+  function initCustomForm() {
+    const t = todayET();
+    $("#c-start").max = t; $("#c-end").max = t;
+    let saved = null;
+    try { saved = JSON.parse(store.get("custom") || "null"); } catch (e) {}
+    const botStart = hist.ALL && hist.ALL.bot_start;
+    $("#c-start").value = (saved && saved.a) || botStart || new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10);
+    $("#c-end").value = (saved && saved.b) || t;
+    $("#c-tf").value = (saved && saved.tf) || "auto";
+    syncCustomForm();
+  }
+  ["c-start", "c-end", "c-tf"].forEach((id) => $("#" + id).addEventListener("change", syncCustomForm));
+  $("#custom-row").addEventListener("submit", (ev) => { ev.preventDefault(); loadHistory("CUSTOM", true); });
+
+  async function loadHistory(r = range, force = false) {
+    if (r === "CUSTOM") {
+      const { a, b, tf } = customParams();
+      if (!a || !b) { $("#c-note").textContent = "Pick a start and end date."; return; }
+      const who = bot;
+      try {
+        const h = await getJSON(`/api/history?range=CUSTOM&start=${a}&end=${b}&tf=${tf}${sq()}`);
+        if (!still(who)) return;
+        hist.CUSTOM = h;
+        if (range === "CUSTOM") renderPerf(hist.CUSTOM);
+        $("#c-note").textContent = "";
+      } catch (e) { $("#c-note").textContent = e.message; }
+      return;
+    }
+    const who = bot;
+    try {
+      if (force || !hist[r]) {
+        const h = await getJSON("/api/history?range=" + r + sq());
+        if (!still(who)) return;
+        hist[r] = h;
+      }
+      if (r === range) renderPerf(hist[r]);
+      // The KPI card above always describes the real account.
+      if (r === "ALL" && !scale) { allStats = hist[r].stats; allNotStarted = !!hist[r].not_started; renderAllKpi(); }
+      if (r === "ALL" && scale) getJSON("/api/history?range=ALL").then((h) => { if (still(who)) { allStats = h.stats; allNotStarted = !!h.not_started; renderAllKpi(); } }).catch(() => {});
+      setError("hist", null);
+    } catch (e) { if (still(who)) setError("hist", "Couldn't load return history: " + e.message); }
+  }
+  async function loadActivity() {
+    const b = bot;
+    try { const a = await getJSON("/api/activity"); if (!still(b)) return; renderActivity(a); setError("act", null); }
+    catch (e) { if (still(b)) setError("act", "Couldn't load trades: " + e.message); }
+  }
+
+  let customReady = false;
+  function selectRange(r) {
+    range = r; store.set("range", r);
+    document.querySelectorAll("[data-range]").forEach((b) => b.setAttribute("aria-selected", b.dataset.range === r ? "true" : "false"));
+    $("#custom-row").hidden = r !== "CUSTOM";
+    if (r === "CUSTOM" && !customReady) { initCustomForm(); customReady = true; }
+    loadHistory(r);
+  }
+  document.querySelectorAll("[data-range]").forEach((b) => b.addEventListener("click", () => selectRange(b.dataset.range)));
+
+  // ── bot switcher ──
+  async function initBots() {
+    let list = [];
+    try { list = (await getJSON("/api/bots")).bots || []; } catch (e) {}
+    if (list.length && !list.some((x) => x.id === bot)) { bot = list[0].id; document.body.dataset.bot = bot; }
+    const box = $("#botswitch");
+    box.hidden = list.length < 2;
+    box.innerHTML = list.map((x) => `<button role="tab" type="button" data-bot="${esc(x.id)}" aria-selected="${x.id === bot}">${esc(x.label)}</button>`).join("");
+    box.querySelectorAll("[data-bot]").forEach((el) => el.addEventListener("click", () => switchBot(el.dataset.bot)));
+  }
+  function switchBot(id) {
+    if (id === bot) return;
+    bot = id; store.set("bot", id); document.body.dataset.bot = id;
+    $("#botswitch").querySelectorAll("[data-bot]").forEach((el) => el.setAttribute("aria-selected", el.dataset.bot === id ? "true" : "false"));
+    state = null; allStats = null; allNotStarted = false;
+    Object.keys(hist).forEach((k) => delete hist[k]);
+    Object.keys(errors).forEach((k) => setError(k, null));
+    $("#k-all").textContent = "…"; $("#k-all-sub").textContent = "";
+    $("#feed").innerHTML = `<li class="empty">Loading…</li>`;
+    $("#log").dataset.init = "";
+    loadState(); loadActivity(); loadCompare();
+    loadHistory(range, true); if (range !== "ALL") loadHistory("ALL", true);
+  }
+  $("#btn-refresh").addEventListener("click", () => {
+    loadState(); loadActivity(); loadCompare();
+    Object.keys(hist).forEach((k) => delete hist[k]);
+    loadHistory(range, true); if (range !== "ALL") loadHistory("ALL", true);
+  });
+  let rz;
+  window.addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => {
+    if (hist[range]) drawChart(hist[range].points, hist[range].intraday, hist[range].range);
+    if (state && state.kind === "rotation") renderSpark(state);
+  }, 120); });
+
+  initBots().then(() => {
+    selectRange(["1D", "1W", "1M", "1Y", "ALL", "CUSTOM"].includes(range) ? range : "1M");
+    loadState(); loadActivity(); loadCompare();
+    if (range !== "ALL") loadHistory("ALL");
+  });
+  setInterval(() => { if (!document.hidden) loadCompare(); }, 300000);
+  setInterval(() => { if (!document.hidden) loadState(); }, 30000);
+  setInterval(() => { if (!document.hidden) loadActivity(); }, 60000);
+  setInterval(() => { if (!document.hidden) { delete hist[range]; loadHistory(range, true); if (range !== "ALL") loadHistory("ALL", true); } }, 300000);
+  // the one-day chart moves during the session, so refresh it every minute
+  setInterval(() => { if (!document.hidden && range === "1D" && state && state.market.is_open) loadHistory("1D", true); }, 60000);
+  setInterval(tickCountdown, 1000);
+})();
+</script>
+</body>
+</html>
